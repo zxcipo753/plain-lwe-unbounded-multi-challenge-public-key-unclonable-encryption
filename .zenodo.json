@@ -1,0 +1,31 @@
+{
+  "title": "Public-Key Unclonable Encryption from Plain LWE for Unbounded Polynomial Batches",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "version": "1.0.0",
+  "publication_date": "2026-12-31",
+  "language": "eng",
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485",
+      "affiliations": []
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669",
+      "affiliations": []
+    }
+  ],
+  "description": "<p>We construct stateless public-key unclonable encryption under post-quantum decisional learning with errors. One pair of classical keys serves every polynomial batch size and message length. After seeing the public key, an adversary chooses q pairs of messages. A common fair bit selects one entry from each pair for independent encryption. After the split, all q + 1 receivers learn the original secret key. The probability that they all identify the bit is at most one half plus a negligible term. The proof compares counts of successful local tests across sub-batches and defers a single block key along each path.</p><p>Encrypting m bits costs 2m + H(λ) bits and qubits, where H is polynomially bounded in λ and independent of q. A separate single-challenge construction uses O(n log n) qubits at LWE dimension n. For black-box comparison reductions with short classical releases we prove a sharp limiting rate of one half under the stated single-call or subquadratic fresh-call transfer conditions. The bound requires neither a common pre-release state nor simulation of the decoder. For a batch bound fixed at setup, a quantum storage bound on every branch for one efficiently identifiable receiver permits rate one.</p><p>The manuscript is licensed under CC BY 4.0 and the verification code under the MIT License.</p>",
+  "keywords": [
+    "unclonable encryption",
+    "public-key encryption",
+    "learning with errors",
+    "quantum cryptography",
+    "comparison reductions",
+    "bounded quantum storage"
+  ]
+}
