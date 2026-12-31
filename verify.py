@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Exact finite checks for public-key unclonable encryption.
+"""Finite checks for public-key unclonable encryption.
 
-Each suite runs independently. Examples use integers, Gaussian integers
-and fractions, with fixed seeds for the sampled comparison examples.
-These tests do not establish the general security theorems.
+All four suites use the standard library. Calculations use integers,
+Gaussian integers and rational numbers, apart from a trigonometric
+consistency check. Random examples have fixed seeds. The security
+reductions, asymptotic bounds and general operator estimates are analytic.
 """
 
 from collections import Counter, defaultdict
 from fractions import Fraction as F
 from functools import lru_cache, reduce
 from itertools import permutations, product
-from math import comb, gcd, isqrt
+from math import asin, comb, gcd, isqrt, sin, sqrt
 from operator import xor
 from random import Random
 
@@ -79,18 +80,18 @@ def blocks():
             for w, a, f in product(range(R), range(1 << (n-1)), phases):
                 count += 1
                 cols = [(z ^ w ^ hankel(a, m, s, t)) | (t << m) for t in range(1 << s)]
-                assert len(set(cols)) == 1 << s
-                for col in cols:
-                    assert (col & mask) ^ w ^ hankel(a, m, s, col >> m) == z
+                # Decode via the rows of [I | A^T], independently of hankel().
+                checks = [(1 << i) | sum(((a >> (i+j)) & 1) << (m+j)
+                                         for j in range(s)) for i in range(m)]
+                assert Counter((col >> m, pack(dotbit(row, col) for row in checks))
+                               for col in cols) == {(t, z ^ w): 1 for t in range(1 << s)}
                 entries = []
                 for y, yp in product(range(d), repeat=2):
                     j = y ^ yp
                     u, v = j & mask, j >> m
                     raw = sum((-1)**dotbit(col, j) for col in cols)
                     assert raw == (1 << s) * (-1)**dotbit(z ^ w, u) * (hankel(a, s, m, u) == v)
-                    if j == 0:
-                        assert raw == 1 << s
-                    elif raw:
+                    if j and raw:
                         e = y*d + yp
                         p = (f[yp] - f[y] + 2*(raw < 0)) % 4
                         entries.append((e, p))
@@ -108,7 +109,9 @@ def blocks():
 
 # Dense rational matrices, including columns. No numerical eigenvalue tests.
 def mat(rows):
-    return tuple(tuple(row) for row in rows)
+    a = tuple(tuple(row) for row in rows)
+    assert not a or all(len(row) == len(a[0]) for row in a)
+    return a
 
 
 def eye(n):
@@ -120,6 +123,7 @@ def scale(c, A):
 
 
 def add(*arrays):
+    assert arrays and all(len(x) == len(arrays[0]) and len(x[0]) == len(arrays[0][0]) for x in arrays)
     return mat([sum(v) for v in zip(*rows)] for rows in zip(*arrays))
 
 
@@ -133,6 +137,7 @@ def avg(arrays):
 
 
 def mul(A, B):
+    assert len(A[0]) == len(B)
     cols = list(zip(*B))
     return mat([sum(x*y for x, y in zip(row, col) if x and y) for col in cols] for row in A)
 
@@ -348,8 +353,8 @@ def rank(rows):
     return len(pivots)
 
 
-
 def powers(A, n):
+    assert n >= 0 and len(A) == len(A[0])
     result = eye(len(A))
     while n:
         if n & 1:
@@ -677,13 +682,12 @@ def paths():
 
 
 def common_draw():
-    # Last substitution in Lemma 2. Each outcome of one common random
+    # Lemma 4 (common-draw substitution). Each outcome of one common random
     # choice changes all three local effects. The average has a small
     # nonzero eigenvalue and its two summands do not commute.
     z = F(1, 256)
     v = F(1-z*z, 1+z*z)
     w = 2*z/(1+z*z)
-    assert v*v+w*w == 1
     rows = []
     for sign in (-1, 1):
         obs = add(scale(v, Z), scale(sign*w, X))
@@ -930,9 +934,7 @@ def tags_lengths():
         L = nprev*g
         n = L+lam
         K = L+3*n-2
-        assert K == L+(n-1)+(2*n-1)
         J = K+positions
-        assert J == (K+lam+1+B*sum(t*lam*((t+1)*lam+1) for t in range(1, lam+1)))
         H = lam*(B.bit_length()-1)+2*K*c0+n+overhead
         # Independent counts by field type: constant and ordinary columns.
         row_count = 1 + lam**2*(lam+1)//2
@@ -943,8 +945,6 @@ def tags_lengths():
                      + (row_count+2*ordinary)*w + 2*(K+w*entries)*c0)
         if lam == 4:
             assert (kappa, n, K, H) == (39944, 798904, 3195610, 17592706851)
-        assert F(H, 2*H+H) == F(1, 3)
-        assert F(lam*H, 2*lam*H+H) == F(lam, 2*lam+1)
 
 
 def verify_batch():
@@ -968,7 +968,750 @@ def verify_batch():
     for label, test in tests:
         test()
         print("PASS", label, flush=True)
-    print("Batch encryption passed all %d checks." % len(tests))
+    print("Fresh batches passed all %d checks." % len(tests))
+
+
+# Common recovery, normalized projections and commuting interfaces
+
+def tr(a):
+    return mat(zip(*a))
+
+
+def dot(u, v):
+    return sum(x*y for x, y in zip(u, v) if x and y)
+
+
+def block(a, b, c, d):
+    return mat([x+y for x, y in zip(a, b)] + [x+y for x, y in zip(c, d)])
+
+
+def col(*xs):
+    return mat((x,) for x in xs)
+
+
+def proj(v):
+    assert inner(v, v) == 1
+    return mul(v, tr(v))
+
+
+def test_filters():
+    # Full distribution of the agreement count on three nontrivial planes.
+    p = ((1, 0), (0, 0))
+    for x, y in [(3, 4), (5, 12), (7, 24)]:
+        q = scale(F(1, x*x+y*y), ((x*x, x*y), (x*y, y*y)))
+        u = q[0][0]
+        assert mul(q, q) == q
+        for n in (1, 4, 7):
+            hist = [F(0)]*(n+1)
+            for outcomes in product(range(2), repeat=n):
+                prev, count, state = 1, 0, col(1, 0)
+                for j, b in enumerate(outcomes):
+                    meas = (q, p)[j % 2]
+                    state = mul(meas if b else sub(eye(2), meas), state)
+                    count += int(prev == b)
+                    prev = b
+                hist[count] += inner(state, state)
+            assert hist == [comb(n, j)*u**j*(1-u)**(n-j) for j in range(n+1)]
+            for j in range(n+1):
+                assert binom_filter(((u,),), n, j)[0][0] == sum(hist[:j+1])
+    # Check the angle of the two reflections on rational input planes.
+    for num, den in [(7, 25), (9, 41), (20, 101)]:
+        u = F(num, den)
+        z = F({25: 24, 41: 40, 101: 99}[den], den)
+        v = col(u, z)
+        step = mul(sub(scale(2, proj(v)), eye(2)), ((-1, 0), (0, 1)))
+        for j in range(8):
+            actual = mul(powers(step, j), v)[0][0]
+            target = sum((-1)**k*comb(2*j+1, 2*k+1)*u**(2*k+1)*z**(2*j-2*k)
+                         for k in range(j+1))
+            assert actual == target
+    # Floating-point consistency of the normalization angle.
+    for c in (0.125, 0.375, 0.625):
+        for h in (33, 129):
+            for i in range(101):
+                t = sqrt(c)*i/100
+                theta = asin(min(t/sqrt(c), 1))
+                g = sin(theta/h)/t if t else 1/(h*sqrt(c))
+                assert 0 <= g <= 1
+                assert abs(sin(h*asin(t*g)) - i/100) < 1e-12
+
+
+# The following toy has four possible symbols, two specified correct projections
+# from noncommuting bases, and a non-spectral projection on an extended space.
+TAU = F(1, 32)
+C = F(1, 4) + 3*TAU
+DELTA = TAU**2
+
+
+def walk_instance(vectors):
+    ident = eye(4)
+    clean = mat(eye(2) + ((0, 0), (0, 0)))
+    vectors = [mul(clean, v) for v in vectors]
+    pr = list(map(proj, vectors))
+    assert mul(pr[0], pr[1]) != mul(pr[1], pr[0])
+    f = times(tr(clean), avg(pr), clean)
+    # L=1 gives I-F. Here F(I-F)=(12/25)^2 I so a rational dilation suffices.
+    off = scale(F(12, 25), eye(2))
+    assert mul(f, sub(eye(2), f)) == mul(off, off)
+    r = block(sub(eye(2), f), off, off, f)
+    assert mul(r, r) == r and tr(r) == r
+    assert times(tr(clean), r, clean) == binom_filter(f, 1, 0)
+    s = sub(ident, r)
+
+    def phi(a):
+        return scale(1/C, avg(times(r, p, a, p, r) for p in pr))
+
+    assert psd(sub(r, phi(ident)))
+    # Solve exactly for the two compressions <v_t|D|v_t> of the infinite walk.
+    a = mat([inner(v, mul(r, w))**2 for w in vectors] for v in vectors)
+    d = mul(inv(sub(eye(2), scale((1-TAU)/(2*C), a))),
+            col(*(quad(v, s) for v in vectors)))
+    D = add(s, scale((1-TAU)/C, avg(scale(d[t][0], times(r, p, r)) for t, p in enumerate(pr))))
+    assert D == add(s, scale(1-TAU, phi(D)))
+    assert psd(D) and psd(sub(ident, D)) and mul(s, D) == mul(D, s) == s
+    A = add(D, scale(DELTA, ident))
+    assert psd(sub(mul(A, A), s))
+    assert psd(sub(A, scale(1-TAU, phi(A))))
+    partial = scale(0, ident)
+    for j in range(1, 6):
+        partial = add(s, scale(1-TAU, phi(partial)))
+        tail = sub(D, partial)
+        assert psd(tail) and psd(sub(scale((1-TAU)**j, ident), tail))
+    e = sub(ident, powers(sub(ident, partial), 8))
+    assert psd(sub(scale(8, partial), e)) and psd(sub(e, partial))
+    return A, r, s, pr
+
+
+def test_walk():
+    one = walk_instance([col(1, 0), col(F(7, 25), F(24, 25))])
+    two = walk_instance([col(F(3, 5), F(-4, 5)), col(F(117, 125), F(44, 125))])
+
+    def lift(i, x):
+        return kron(x, eye(4)) if i == 0 else kron(eye(4), x)
+
+    a = [lift(i, data[0]) for i, data in enumerate((one, two))]
+    r = [lift(i, data[1]) for i, data in enumerate((one, two))]
+    s = [lift(i, data[2]) for i, data in enumerate((one, two))]
+    p = [[lift(i, x) for x in data[3]] for i, data in enumerate((one, two))]
+    win = avg(mul(p[0][j], p[1][j]) for j in range(2))
+    assert win != mul(avg(p[0]), avg(p[1]))
+    w = col(*(F({0: 1, 1: -1, 4: 1, 5: 1}.get(i, 0), 2) for i in range(16)))
+    assert inner(w, w) == 1
+    ainv = [inv(x) for x in a]
+    hvec = mul(inv(add(*ainv)), w)
+    h = inner(w, hvec)
+    pieces = [mul(x, hvec) for x in ainv]
+    assert add(*pieces) == w
+    cross = inner(*pieces)
+    assert cross >= 0
+    weighted = []
+    for i, v in enumerate(pieces):
+        j = 1-i
+        assert mul(a[i], v) == hvec and quad(v, a[i]) <= h
+        assert quad(v, s[i]) <= h
+        z2 = mul(a[i], ainv[j])
+        assert mul(z2, v) == pieces[j]
+        assert any(mul(z2, op) != mul(op, z2) for op in p[i])
+        def cost(u):
+            return sum(quad(mul(op, u), z2) for op in p[i])/F(2)
+        good, bad = cost(mul(r[i], v)), cost(mul(s[i], v))
+        assert good <= C*cross/(1-TAU)
+        assert bad <= (1+DELTA)*quad(v, mul(s[i], ainv[j])) <= 2*h
+        assert (cost(v)-good-bad)**2 <= 4*good*bad
+        weighted.append(cost(v))
+    assert 2*inner(pieces[0], mul(win, pieces[1])) <= sum(weighted)
+    # Bound the two diagonal terms by the one-site effects. Keep the
+    # measured cross-term costs instead of the asymptotic 6 p^2 sqrt(h).
+    diagonal = sum(quad(v, avg(p[i])) for i, v in enumerate(pieces))
+    score = quad(w, win)
+    assert score == F(49, 100)
+    assert C/(1-TAU) < score <= diagonal + sum(weighted) < 1
+
+
+def test_panel():
+    # IID symbols from three different four-outcome PVMs; no assumed common basis.
+    ident = eye(4)
+    had = scale(F(1, 2), mat([(-1)**parity(i & j) for j in range(4)] for i in range(4)))
+    rot = scale(F(1, 5), ((3, 4, 0, 0), (0, 0, 3, 4), (4, -3, 0, 0), (0, 0, 4, -3)))
+    fam = [[proj(col(*v)) for v in basis] for basis in (ident, had, rot)]
+    center = scale(F(1, 4), ident)
+    assert all(add(*pv) == ident for pv in fam)
+    T = len(fam)
+    symbols = list(product(range(4), repeat=T))
+    ps = {a: [fam[i][a[i]] for i in range(T)] for a in symbols}
+    fs = {a: avg(ps[a]) for a in symbols}
+    rs = {a: binom_filter(fs[a], 4, 1) for a in symbols}
+    assert avg(fs.values()) == center
+    assert all(psd(sub(scale(C, ident), mul(fs[a], rs[a]))) for a in symbols)
+    # Even after fixing a sampled position, words with a free singleton vanish.
+    panel = [a for a in symbols if a[0] == 1]
+    centered = {a: [sub(p, center) for p in ps[a]] for a in panel}
+    moments = avg(powers(sub(fs[a], center), 4) for a in panel)
+    words = []
+    for word in product(range(T), repeat=4):
+        term = avg(times(*(centered[a][i] for i in word)) for a in panel)
+        if any(word.count(i) == 1 for i in (1, 2)):
+            assert term == scale(0, ident)
+        words.append(term)
+    assert avg(words) == moments and psd(moments)
+    # Compressed recursion and independent expansion over index words. Here
+    # sigma is evaluated for each fixed subset directly, not via a tail bound.
+    def compressed(a, steps):
+        ans = scale(0, ident)
+        r, reject = rs[a], sub(ident, rs[a])
+        for _ in range(steps):
+            ans = add(reject, scale((1-TAU)/C, avg(times(r, p, ans, p, r) for p in ps[a])))
+        return ans
+    for a in symbols[::7]:
+        r, contributions = rs[a], []
+        for j in range(3):
+            vals = []
+            for word in product(range(T), repeat=j):
+                v = ident
+                for t in word:
+                    v = times(ps[a][t], r, v)
+                vals.append(times(tr(v), sub(ident, r), v))
+            contributions.append(scale(((1-TAU)/C)**j, avg(vals)))
+        ans = compressed(a, 3)
+        assert ans == add(*contributions)
+        assert psd(ans) and psd(sub(ident, ans))
+    # Check the pull-through/telescoping estimate with repeated indices too.
+    for word in ((0,), (0, 0), (2, 1), (1, 0, 1)):
+        fixed = sorted(set(word))
+        groups = defaultdict(list)
+        for a in symbols:
+            groups[tuple(a[i] for i in fixed)].append(a)
+        for group in groups.values():
+            prefix = ident
+            estimate = scale(0, ident)
+            reject = avg(sub(ident, rs[a]) for a in group)
+            for t in word:
+                estimate = add(estimate, times(tr(prefix), reject, prefix))
+                prefix = mul(ps[group[0]][t], prefix)
+            estimate = add(estimate, times(tr(prefix), reject, prefix))
+            def word_score(a):
+                v = ident
+                for t in word:
+                    v = times(ps[a][t], rs[a], v)
+                return times(tr(v), sub(ident, rs[a]), v)
+            assert psd(sub(scale(1+len(word), estimate), avg(word_score(a) for a in group)))
+
+
+def test_root_laws():
+    # The offset identity uses no cryptographic property of the function.
+    def toy(u, r):
+        return ((u*r) ^ (r+1) ^ (u << (r % 3))) & 7
+    for ell in (1, 2, 3):
+        d = 1 << ell
+        prescribed = Counter()
+        independent = Counter()
+        for u, r in product(range(4), repeat=2):
+            for z in range(8):
+                b = (z ^ toy(u, r)) % d
+                independent[r, b, u, z] += 1
+            for b, top in product(range(d), range(8//d)):
+                z = top*d + (b ^ (toy(u, r) % d))
+                prescribed[r, b, u, z] += 1
+        assert prescribed == independent
+        for z in range(8):
+            law = Counter(tuple((h ^ z) % d for h in values) for values in product(range(8), repeat=3))
+            assert len(law) == d**3 and set(law.values()) == {(8//d)**3}
+    # Actual slot and changed filler vs sampling both slots before the column.
+    def pad(z):
+        return (z*z+3*z+1) & 3
+    for a, b in product(range(4), repeat=2):
+        for bit in range(2):
+            tails = a, b
+            before, after = Counter(), Counter()
+            for j, s0, s1 in product(range(2), range(3), range(3)):
+                slots = [0, 0]
+                slots[j], slots[1-j] = tails[bit] ^ pad(s0), tails[1-bit] ^ pad(s1)
+                before[j, s0, tuple(slots)] += 1
+                slots[j], slots[1-j] = a ^ pad(s0), b ^ pad(s1)
+                after[j ^ bit, (s0, s1)[bit], tuple(slots)] += 1
+            assert before == after
+    # Both header samplers agree, including the selected vector.
+    one, two = Counter(), Counter()
+    for key, v in product(range(8), repeat=2):
+        e = v
+        pairs = tuple((x ^ y, x ^ y ^ 1) for x, y in zip(bits(key, 3), bits(e, 3)))
+        one[key, e, pairs] += 1
+        pairs = tuple((x, 1-x) for x in bits(v, 3))
+        assert tuple(pairs[i][s] for i, s in enumerate(bits(v ^ key, 3))) == bits(key, 3)
+        two[key, v ^ key, pairs] += 1
+    assert one == two
+
+
+def test_erased_gate():
+    # Arbitrary two-input terminal truth tables, including a repeated-wire gate.
+    # Even the exposed active pad tape is retained, with the unused segment of
+    # that tape going to a cell whose other port is inactive.
+    for same in (False, True):
+        laws = {}
+        for truth, x, y in product(range(16), range(2), range(2)):
+            if same and x != y:
+                continue
+            answer = (truth >> (2*x+y)) & 1
+            seen = Counter()
+            for perm1, perm2, a, b in product(range(2), range(2), range(4), range(4)):
+                if same and perm1 != perm2:
+                    continue
+                row, column = x ^ perm1, y ^ perm2
+                # a,b are the two active two-bit tapes at ports 1,2;
+                # disjoint even if those ports use the same wire.
+                for unused in range(16):
+                    u = [0]*4
+                    v = [0]*4
+                    u[2*row:2*row+2] = bits(a, 2)
+                    u[2*(1-row):2*(1-row)+2] = bits(unused, 2)
+                    v[column], v[2+column] = bits(b, 2)
+                    v[1-column], v[3-column] = bits(unused >> 2, 2)
+                    table = tuple(((truth >> (2*(i ^ perm1)+(j ^ perm2))) & 1) ^ u[2*i+j] ^ v[2*i+j]
+                                  for i, j in product(range(2), repeat=2))
+                    assert (table[2*row+column] ^ ((a >> column) & 1) ^ ((b >> row) & 1)) == answer
+                    seen[row, column, a, b, table] += 1
+            assert laws.setdefault(answer, seen) == seen
+        assert set(laws[0]).isdisjoint(laws[1])
+    # Evaluate each affine output via individual AND/XOR gates, including
+    # its offset. Compare the complete label fibres with the packed map.
+    for row0, row1, c in product(range(1, 8), range(1, 8), range(4)):
+        if row0 == row1:
+            continue
+        rows = (row0, row1)
+        fibres = defaultdict(list)
+        for y in range(8):
+            fibres[affine((rows, c), y)].append(y)
+        assert sorted(map(len, fibres.values())) == [2]*4
+        for labels in (((4, 9), (7, 3)), ((1, 1), (5, 0))):
+            for x, inputs in fibres.items():
+                expected = tuple(p[v] for p, v in zip(labels, bits(x, 2)))
+                for y in inputs:
+                    out = list(bits(c, 2))
+                    for j, row in enumerate(rows):
+                        for a, b in zip(bits(row, 3), bits(y, 3)):
+                            out[j] ^= a & b
+                    assert tuple(p[v] for p, v in zip(labels, out)) == expected
+
+
+def test_count():
+    # One output bit and two-bit child labels. Enumerate both affine laws.
+    maps = list(product(range(4), range(2)))
+    def at(f, y):
+        return parity(f[0] & y) ^ f[1]
+    for x in (0, 1):
+        for u, v in product(range(4), repeat=2):
+            val = sum((2*int(at(f, u) == x)-1)*(2*int(at(f, v) == x)-1) for f in maps)
+            assert val == 8*(u == v)
+    pre = Counter((x, f, y) for x in (0, 1) for f in maps if f[0] for y in range(4) if at(f, y) == x)
+    fresh = Counter((x, (row, parity(row & y) ^ x), y)
+                    for x in (0, 1) for row in range(1, 4) for y in range(4))
+    assert pre == fresh
+    p0, p1 = proj(col(1, 0)), proj(col(F(3, 5), F(4, 5)))
+    identity = eye(2)
+    effects = (p0, p1, sub(identity, p0), scale(F(1, 3), identity))
+    def test(x, f, g):
+        return effects[0 if at(f, 1) == x else 1 if at(g, 3) == x else 3]
+    def average_effect(prefix):
+        return avg(test(x, f, g) for x in range(2) for f, g in product(maps, repeat=2)
+                    if all(x == at(m, y) for m, y in zip((f, g), prefix)))
+    # F0 does not satisfy a tiny mean hypothesis. The zeroth filter is real.
+    zeroth = average_effect(())
+    assert not psd(sub(scale(F(1, 16), identity), zeroth))
+    s0 = sub(identity, powers(binom_filter(zeroth, 4, 0), 2))
+    assert psd(scale(16, zeroth)) and psd(sub(scale(16, zeroth), s0))
+    assert s0 != scale(0, identity)
+    noncommuting = False
+    for prefix in [()] + [(y,) for y in range(4)]:
+        parent = average_effect(prefix)
+        children = [average_effect(prefix+(y,)) for y in range(4)]
+        var = avg(powers(sub(y, parent), 2) for y in children)
+        assert psd(sub(scale(F(1, 4), identity), var))
+        for child in children:
+            noncommuting |= mul(parent, child) != mul(child, parent)
+    assert noncommuting
+    # Check the exclusive increment for genuinely noncommuting effects at
+    # several N, with the exact allowed slack 1/sqrt(2N+1) rounded up.
+    for old, new in product((p0, p1, zeroth), repeat=2):
+        r0 = binom_filter(old, 4, 1)
+        before = sub(identity, mul(r0, r0))
+        after = sub(identity, powers(binom_filter(new, 4, 2), 2))
+        d = times(r0, after, r0)
+        for n, a in [(2, F(1, 2)), (4, F(1, 3)), (12, F(1, 5))]:
+            assert F(1, 2*n+1) <= a*a
+            new_hit = times(r0, sub(identity, powers(sub(identity, d), 2*n)), r0)
+            total = add(before, new_hit)
+            assert psd(new_hit) and psd(sub(identity, total))
+            assert psd(sub(add(total, scale(a, identity)), after))
+    # Pointwise joint-outcome check underlying the threshold telescoping.
+    for count in range(2, 7):
+        for outcomes in product(range(3), repeat=count):
+            first, second = outcomes.count(1), outcomes.count(2)
+            for k in range(count):
+                for t in range(count-k):
+                    if first+second >= k+t+1:
+                        assert first >= k+1 or second >= t+1
+
+
+def rejected(check, reason):
+    """Count only the intended failed assertion in a negative control."""
+    try:
+        check()
+    except AssertionError as failure:
+        if failure.args != (reason,):
+            raise
+        return True
+    return False
+
+
+def check_paths(batch, stop):
+    q = len(batch)
+    todo, terminals = [()], []
+    while todo:
+        v = todo.pop()
+        d = len(v)
+        active = {i for i in range(q) if batch[i][:d] == v}
+        if stop(d, active):
+            terminals.extend((i, v) for i in active)
+            continue
+        assert d < 3
+        partition = [set(), set()]
+        for i in active:
+            partition[batch[i][d]].add(i)
+        assert partition[0].isdisjoint(partition[1]) and set.union(*partition) == active
+        for j in range(2):
+            extended = v+(j,)
+            assert partition[j] == {i for i in range(q) if batch[i][:d+1] == extended}
+            for i in range(q):
+                first = next((a+1 for a in range(d+1) if batch[i][a] != extended[a]), d+1)
+                original = next((a+1 for a in range(d) if batch[i][a] != v[a]), d)
+                assert first == (d+1 if i in active else original)
+            todo.append(extended)
+
+    assert sorted(i for i, _ in terminals) == list(range(q))
+    # Count all nonempty prefixes directly, without any stopping decisions.
+    counts = Counter(tag[:d] for tag in batch for d in (1, 2, 3))
+    for i, prefix in terminals:
+        assert len(prefix) >= 1, "empty terminal"
+        assert counts[prefix] == 1, "shared terminal"
+        tag = batch[i]
+        shortest = next(tag[:d] for d in (1, 2, 3) if counts[tag[:d]] == 1)
+        assert prefix == shortest, "nonminimal terminal"
+
+
+def test_paths():
+    tags = list(product(range(2), repeat=3))
+    for q, expected in ((1, (8, 8, 0)), (2, (56, 0, 24)), (3, (336, 0, 336))):
+        batches = empty = shared = 0
+        for batch in permutations(tags, q):
+            batches += 1
+            check_paths(batch, lambda d, active: d and len(active) <= 1)
+            empty += rejected(lambda: check_paths(batch, lambda d, active: len(active) <= 1),
+                              "empty terminal")
+            shared += rejected(lambda: check_paths(batch, lambda d, active: d and len(active) <= 2),
+                               "shared terminal")
+        assert (batches, empty, shared) == expected
+        collisions = len(tags)**q - batches
+        assert collisions*len(tags) <= comb(q, 2)*len(tags)**q
+
+
+def test_hankel():
+    # Enumerate a complete complex block family, using integral real/imaginary
+    # components for the covariance. Low bits are the prefix coordinates.
+    ell, s = 2, 1
+    n = ell+s
+    size = 1 << n
+    phases = ((1, 0), (0, 1), (-1, 0), (0, -1))
+    pairs = [(i, j) for i in range(size) for j in range(size) if i != j]
+    def hmul(seed, x, rows):
+        return sum(parity((seed >> k) & x) << k for k in range(rows))
+    for j in range(1, size):
+        assert Counter(hmul(d, j, n) for d in range(1 << (2*n-1))) == Counter({i: 1 << (n-1) for i in range(size)})
+    means = Counter()
+    real, imag = Counter(), Counter()
+    keys = 0
+    for w, a, d in product(range(1 << ell), range(1 << (n-1)), range(1 << (2*n-1))):
+        keys += 1
+        f = [sum(((d >> (i+j)) & 1)*xi*xj for i, xi in enumerate(bits(y, n))
+                 for j, xj in enumerate(bits(y, n))) % 4 for y in range(size)]
+        msg = 2
+        nz = []
+        for y, z in pairs:
+            delta = y ^ z
+            u = delta & ((1 << ell)-1)
+            v = delta >> ell
+            assert (f[z]-f[y]-f[delta]-2*parity(y & hmul(d, delta, n))) % 4 == 0
+            # Average of the two suffix characters equals the indicator form.
+            chars = sum((-1)**parity(delta & ((msg ^ w ^ hmul(a, t, ell)) | (t << ell)))
+                        for t in range(1 << s))
+            assert chars == (1 << s)*((-1)**parity(u & (msg ^ w)))*int(hmul(a, u, s) == v)
+            if chars:
+                phase = (f[z]-f[y]+2*int(chars < 0)) % 4
+                nz.append(((y, z), phase))
+                means[y, z, 0] += phases[phase][0]
+                means[y, z, 1] += phases[phase][1]
+        for p, u in nz:
+            for q, v in nz:
+                x, y = phases[(u-v) % 4]
+                real[p, q] += x
+                imag[p, q] += y
+    assert keys == 1 << (ell+3*n-2)
+    assert not any(means.values()) and not any(imag.values())
+    for p, q in product(pairs, repeat=2):
+        assert real[p, q] == keys//(1 << s)*int(p == q and (p[0] ^ p[1]) % (1 << ell) != 0)
+
+
+def test_shared_reference():
+    # Two distinct commuting receiver actions; each centered term also acts on
+    # the SAME 4-dimensional reference. The marginal matrices do not commute.
+    i = eye(2)
+    x, z = ((0, 1), (1, 0)), ((1, 0), (0, -1))
+    skew = ((0, -1), (1, 0))
+    ref = [kron(a, b) for a, b in product((i, x, z), repeat=2) if a != i or b != i]
+    ref.append(kron(skew, skew))
+    for a, b in product(ref, repeat=2):
+        assert mul(a, a) == eye(4)
+        assert dot(sum(a, ()), sum(b, ())) == 4*(a == b)
+    aux = (x, z, scale(F(1, 5), ((3, 4), (4, -3))))
+    u = avg(kron(r, kron(aux[j % 3], i)) for j, r in enumerate(ref))
+    v = avg(kron(r, kron(i, aux[(j*j+2) % 3])) for j, r in enumerate(ref))
+    assert mul(u, v) != mul(v, u)
+    beta = F(4, len(ref))
+    for a in (u, v):
+        squared = mul(a, a)
+        reduced = add(*(mat(row[4*j:4*j+4] for row in squared[4*j:4*j+4]) for j in range(4)))
+        assert reduced == scale(beta, eye(4))
+    assert psd(sub(scale(beta**2, eye(16)), times(v, u, u, v)))
+
+
+def batch_shape(lam, seed, m):
+    n0 = seed+lam
+    depth = lam.bit_length()
+    n = (n0+depth*lam)*(seed+1)+lam
+    ell = min(lam, m)
+    return depth, n, 2*(m-ell)
+
+
+def check_batch_shape(lam, seed, m, depth, n, payload):
+    # Minimal field for all prefix lengths 0,...,lambda. Grow the ordinary
+    # input list one layer at a time and parse the two tail slots.
+    assert depth >= 1 and (1 << (depth-1)) <= lam < (1 << depth), "prefix width"
+    labels = seed+lam
+    for _ in range(depth):
+        labels += lam
+    assert n == labels + labels*seed + lam, "block width"
+    tail, remainder = divmod(payload, 2)
+    assert remainder == 0 and tail == max(0, m-lam), "payload width"
+
+
+def toy_batch_fields(lam, seed, c0, m):
+    # Toy top h_i = (u_i AND r_i) XOR z_i. Count cells by port tuples,
+    # including all four displayed slots even when a wire occurs twice.
+    g = seed+1
+    fields = Counter()
+    def gate(ports, width):
+        for _ in product((0, 1), repeat=len(ports)):
+            fields["cells"] += width
+
+    def selector():
+        for _ in (0, 1):
+            for _ in range(g):
+                fields["selectors"] += c0
+
+    for i in range(lam):
+        selector()
+        gate((("u", i), ("r", i)), g)
+        gate((("and", i), ("z", i)), g)
+    for i in range(lam+g):
+        gate((0, i if i < lam else 0), 1)
+    labels = seed+lam
+    for _ in format(lam, "b"):
+        fields["prefix"] += 1
+        fields["tag"] += len(format(lam-1, "b"))
+        inputs = labels+lam
+        for row in range(labels):
+            selector()  # affine offset
+            for j in range(inputs):
+                selector()
+                gate((("y", j), ("M", row, j)), g)
+                gate((("partial", row, j), ("and", row, j)), g)
+            gate((row,), g)
+        labels = inputs
+
+    # One slot bit and one seed per ordinary label, then a private suffix.
+    L = sum(g for _ in range(labels))
+    n = L+lam
+    fields["qubits"] = n
+    def diagonals(rows, cols):
+        return len({i+j for i in range(rows) for j in range(cols)})
+    key_bits = L + diagonals(lam, L) + diagonals(n, n)
+    for _ in range(key_bits):
+        for _ in (0, 1):
+            fields["header"] += c0
+    for _ in ("masked", "filler"):
+        fields["payload"] += len(range(lam, m))
+    return fields
+
+
+def test_batch_parameters():
+    # Fixed-format correctness and stretch, including the error-support bits.
+    for lam in list(range(2, 100)) + [127, 128, 129, 255, 256, 257, 2**12, 2**16]:
+        w = 10*lam.bit_length()
+        modulus = 1 << w
+        rows = 2*((lam+1)*w+2*lam)
+        b = (2*lam*lam).bit_length()
+        seed = rows*lam*w + lam*w + rows*b + 2*lam
+        assert 4*rows*lam**2 < modulus
+        assert rows - (lam+1)*w >= 4*lam
+        assert rows*(lam+1)*w > seed >= lam
+        for m in (1, lam-1, lam, lam+1, lam**3):
+            check_batch_shape(lam, seed, m, *batch_shape(lam, seed, m))
+
+    # Compare each field of the simultaneous layout with explicit enumeration.
+    # Each positive-depth row uses n_d ANDs, n_d XORs and a unary terminal.
+    for lam, seed, c0 in ((2, 3, 5), (3, 4, 7), (4, 4, 9)):
+        g = seed+1
+        for m in (1, lam, lam+1, lam+5):
+            depth, n, payload = batch_shape(lam, seed, m)
+            key = n-lam+3*n-2
+            cells = 8*lam*g + 4*(lam+g)
+            selectors = lam
+            for d in range(1, depth+1):
+                nd = seed+(d+1)*lam
+                cells += (nd-lam)*(8*nd+2)*g
+                selectors += (nd-lam)*(nd+1)
+            fields = toy_batch_fields(lam, seed, c0, m)
+            assert fields == dict(prefix=depth, tag=depth*(lam-1).bit_length(),
+                                  qubits=n, header=2*key*c0, payload=payload,
+                                  cells=cells, selectors=2*selectors*g*c0)
+        # A nonempty tail is essential for the one-slot control.
+        m = lam+6
+        depth, n, payload = batch_shape(lam, seed, m)
+        def check(d, width, size):
+            check_batch_shape(lam, seed, m, d, width, size)
+        assert rejected(lambda: check(0, n, payload), "prefix width")
+        assert rejected(lambda: check(depth, seed+lam+1, payload), "block width")
+        assert rejected(lambda: check(depth, n, payload//2), "payload width")
+
+    for c, h in product(range(1, 11), repeat=2):
+        depth = 2*c+h+4
+        exp = 4*(depth+c+h+5)
+        precision = 2*exp+2*c+2*h+10
+        assert 2*c-depth < -h
+        assert 2*(depth+c)+1-exp < -2*h
+        assert c+exp-precision < -h
+    # k absorbs the potentially exponential c^(-M) in the analytic estimate.
+    for lam, t in product((3, 7, 64, 513), (5, 9, 18)):
+        M = 2*lam*(1 << t)
+        k = lam+M*(1+t)
+        Tmin = 16*(M+k)**2*(1 << (2*t))
+        T = 1 << (Tmin-1).bit_length()
+        assert Tmin <= T < 2*Tmin
+        # Bound sigma by (k+2) 2^(-4k) and include the full prefactor
+        # 2 K M^3 tau^(-M). Compare exponents without huge powers of two.
+        K = lam << (2*t)
+        assert (2*K*M**3*(k+2)).bit_length() + M*t + lam <= 4*k
+
+
+def check_local_dilation():
+    """A two-dimensional port with a cyclic five-dimensional environment."""
+    # The device shifts the environment by the port bit. Starting at 0,
+    # the two-step span has coordinates 0, 1, -1. Close the shift within
+    # this span by sending 1 to -1. The two full actions differ there.
+    def shift(d):
+        return mat([int(b == a and y == (x+a) % d)
+                    for a in range(2) for x in range(d)]
+                   for b in range(2) for y in range(d))
+
+    embedding = mat([int(i == j) for j in (0, 1, 4)] for i in range(5))
+    include = kron(eye(2), embedding)
+    large, small = shift(5), shift(3)
+    assert mul(tr(large), large) == eye(10)
+    assert mul(tr(small), small) == eye(6)
+    assert mul(large, include) != mul(include, small)
+    # Add a memory qubit. Check the compressed column for every matrix
+    # unit between the forward and adjoint calls, including off-diagonals.
+    def column(u, d, middle):
+        clean = kron(eye(4), col(1, *([0]*(d-1))))
+        joint = kron(eye(2), u)
+        return times(tr(joint), kron(middle, eye(d)), joint, clean)
+
+    for i, j in product(range(4), repeat=2):
+        unit = mat([int(i == r and j == c) for c in range(4)] for r in range(4))
+        assert column(large, 5, unit) == mul(kron(eye(4), embedding), column(small, 3, unit))
+
+    # A nonproduct correct projection and the one-site map T(Y).
+    p = proj(col(F(3, 5), 0, 0, F(4, 5)))
+    a, b = column(large, 5, p), column(small, 3, p)
+    for y in (eye(4), p, kron(X, Z), kron(B, X)):
+        assert times(tr(a), kron(y, eye(5)), a) == times(tr(b), kron(y, eye(3)), b)
+
+
+def check_list_moment():
+    """Compare a fourth trace moment with the surviving index words."""
+    population = (proj(col(1, 0)), proj(col(F(3, 5), F(4, 5))), scale(F(1, 3), eye(2)))
+    assert mul(*population[:2]) != mul(*population[:2][::-1])
+    center = avg(population)
+    h, k = 3, 2
+    samples = list(product([sub(x, center) for x in population], repeat=h))
+    moment = avg(powers(avg(sample), 2*k) for sample in samples)
+    terms = []
+    for word in product(range(h), repeat=2*k):
+        term = avg(times(*(sample[i] for i in word)) for sample in samples)
+        if any(word.count(i) == 1 for i in set(word)):
+            assert term == scale(0, eye(2))
+        else:
+            terms.append(term)
+    assert moment == scale(F(1, h**(2*k)), add(*terms))
+    assert psd(moment) and 0 < trace(moment) <= F(2*(k+1)*k**(2*k), h**k)
+
+
+def test_interface():
+    # Exactly the upper score, not a coupling of all symbols at once.
+    hist = [(i, j, 5-i-j) for i in range(6) for j in range(6-i)]
+    for h in hist:
+        assert sum(n >= k for n in h for k in range(1, 6)) == 5
+    for rows in product(hist, repeat=3):
+        for a in range(3):
+            val = sum(all(r[a] >= k for r in rows) for k in range(1, 6))
+            assert val == min(r[a] for r in rows)
+    check_local_dilation()
+    check_list_moment()
+    # Check the noncommuting Chebyshev difference formula from section 11.3.
+    X = ((1, 0), (0, -1))
+    Y = scale(F(1, 5), ((3, 4), (4, -3)))
+    assert mul(X, Y) != mul(Y, X)
+    def polys(x, factor):
+        vals = [eye(2), scale(factor, x)]
+        for _ in range(10):
+            vals.append(sub(scale(2, mul(x, vals[-1])), vals[-2]))
+        return vals
+    tx, ty, ux = polys(X, 1), polys(Y, 1), polys(X, 2)
+    delta = sub(X, Y)
+    for j in range(1, 12):
+        ans = mul(ux[j-1], delta)
+        for r in range(1, j):
+            ans = add(ans, scale(2, times(ux[j-1-r], delta, ty[r])))
+        assert sub(tx[j], ty[j]) == ans
+
+
+def verify_recovery():
+    tests = [
+        ("Bernstein filters and the two-reflection angle", test_filters),
+        ("Normalized walk, clean dilation and harmonic split", test_walk),
+        ("Conditioned panel moments and word expansion", test_panel),
+        ("Offset, payload and header distributions", test_root_laws),
+        ("Erased gates, repeated ports and affine layers", test_erased_gate),
+        ("Zeroth event and noncommuting increments", test_count),
+        ("Shortest nonempty terminals in 400 ordered batches and both stopping controls", test_paths),
+        ("Ordered Hankel covariance for a complete block family", test_hankel),
+        ("Shared-reference product bound", test_shared_reference),
+        ("Simultaneous toy fields, width controls and error exponents", test_batch_parameters),
+        ("Thresholds, port dilation, list moments and the Chebyshev recurrence", test_interface),
+    ]
+    for description, test in tests:
+        test()
+        print("PASS", description, flush=True)
+    print("Common recovery and interfaces passed %d/%d checks." % (len(tests), len(tests)))
 
 
 # Compact single-challenge encryption
@@ -1002,10 +1745,10 @@ def parameters(n):
     assert ell == (20 * w + 10) * n and g == (28 * w - 10) * n > 0
     assert rows == n * (288 * w * w + 12 * w + 2) <= 302 * n * w * w
     assert 8 * rows * n * n <= 8 * 302 * n**5 < q
-    assert rows - (n + 2 * block) * a == 2 * n
+    # Largest block length allowed by the extraction budget.
+    assert (rows - n*a - 2*n) // (2*a) == block
     assert overhead <= 5 * h + n * a + t + s
     # beta = D/K, excess = sqrt(beta)/2.
-    assert 1 + s - 2 * s == -2 * n
     if n <= 300:
         assert F(2 << s, 1 << (2 * s)) == F(1, 1 << (2 * n))
     for xi in (F(1, 100), F(1, 10), F(1, 4), F(2, 5)):
@@ -1059,11 +1802,18 @@ def check_key_list():
     prob = (F(1, 6), F(1, 3), F(1, 2))
     win = (F(1, 5), F(2, 3), F(7, 9))
     half = F(1, 2)
-    assert sum(p * w + (1 - p) * half - half for p, w in zip(prob, win)) == (
-        sum(p * w for p, w in zip(prob, win)) - half)
+    # Enumerate the selected branch and the fair off-branch answer.
+    gaps = [sum(p*((w if i == j else half)-half)
+                for i, (p, w) in enumerate(zip(prob, win))) for j in range(len(prob))]
+    assert gaps == [F(-1, 20), F(1, 18), F(5, 36)]
     for a, b in product(prob + win, repeat=2):
-        plus, minus = a * (1 - b), (1 - a) * b
-        weighted = lambda x: plus * x + minus * (1 - x) + (1 - plus - minus) * half
+        def weighted(x):
+            # Draw the sign samples independently of the test bit.
+            total = F(0)
+            for left, right, bit in product((0, 1), repeat=3):
+                weight = (1-a, a)[left]*(1-b, b)[right]*(1-x, x)[bit]
+                total += weight*(half if left == right else int(bit == left))
+            return total
         assert weighted(a) - weighted(b) == (a - b)**2
     print(f"Key list: {tested} length inversions and exact signed-gap identities.")
 
@@ -1193,7 +1943,6 @@ def check_slots():
             seeds = z0, z1
             slots = [x[i ^ r] ^ pads[seeds[i]] for i in range(2)]
             j = r ^ b
-            assert (slots[j] ^ pads[seeds[j]]) == x[b]
             programmed[(j, seeds[j], *slots)] += 1
         assert changed == programmed
         assert tv_counts(real, changed) == dist
@@ -1830,9 +2579,11 @@ def test_scores():
         G = (sum(mass) + diff)/2
         assert sum(mass) - G >= u - sum(d)
         lhs = max(0, u - sum(d) - sum(f))
-        # Here D=K=N=2, so the final inequality has automatic slack.
-        assert 0 <= lhs <= u <= budget
-        assert lhs**2 <= 4*budget*u*F(2*2*(2-1), 2)
+        # Check the positive overlap directly before the scalar bound.
+        overlap = sum(min(sum(a[x, z, k] for k in bits) for a in pos)
+                      for x, z in product(bits, repeat=2))
+        assert lhs <= overlap == sum(mass) - G
+        assert lhs**2 <= budget*u
         useful += int(lhs > 0)
     assert useful == 35
     # Corner values from the separating-plane step.
@@ -1889,8 +2640,9 @@ def test_adaptive():
             assert total == (1-t)**q*base + q*t*(1-t)**(q-1)*h + multi
             assert abs(multi) <= comb(q, 2)*t**2
             assert abs(total) <= abs(base)+q*t*abs(h)+comb(q, 2)*t**2
-            if q == 2:
-                assert 1-(1-t)**2-2*t*(1-t) == t**2
+            # The transition is affine in the mark. Mix at each step
+            # directly and compare with the complete pattern expansion.
+            assert total == accept((t,)*q, 1)-accept((t,)*q, 0)
     print('PASS exact adaptive mixtures for 1 through 8 calls')
 
 
@@ -2084,9 +2836,12 @@ def test_parameters():
         for Q in (1, 2, 5, lam):
             n = (Q+1)*(seed+2*lam)
             a = n-seed-2*lam
-            assert a+seed-n == -2*lam
+            # At full quota an even split exactly fills the cap. One fewer
+            # transmitted qubit, with the same storage slack, would fail.
+            assert ceil_div(Q*n, Q+1) == a
+            assert ceil_div(Q*(n-1), Q+1) > a-1
             for q in (1, Q//2+1, Q):
-                assert (q+1)*a - q*n == (Q-q)*(seed+2*lam) >= 0
+                assert ceil_div(q*n, q+1) <= a
     for mu in range(2, 51):
         candidates = mu**3 - (mu-1)**3
         assert 1 <= candidates <= 3*mu**2
@@ -2118,6 +2873,7 @@ def verify_capacity_and_storage():
 
 def main():
     verify_batch()
+    verify_recovery()
     verify_compact()
     verify_capacity_and_storage()
     print("All finite checks passed. The security proofs are analytic.")

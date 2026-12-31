@@ -2,7 +2,7 @@
   "title": "Public-Key Unclonable Encryption from Plain LWE for Unbounded Polynomial Batches",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publication_date": "2026-12-31",
   "language": "eng",
   "access_right": "open",
@@ -10,22 +10,22 @@
   "creators": [
     {
       "name": "Peng, Qian",
-      "orcid": "0009-0009-2486-2485",
-      "affiliations": []
+      "orcid": "0009-0009-2486-2485"
     },
     {
       "name": "Wu, Peiwei",
-      "orcid": "0009-0008-3096-1669",
-      "affiliations": []
+      "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "<p>We construct stateless public-key unclonable encryption under post-quantum decisional learning with errors. One pair of classical keys serves every polynomial batch size and message length. After seeing the public key, an adversary chooses q pairs of messages. A common fair bit selects one entry from each pair for independent encryption. After the split, all q + 1 receivers learn the original secret key. The probability that they all identify the bit is at most one half plus a negligible term. The proof compares counts of successful local tests across sub-batches and defers a single block key along each path.</p><p>Encrypting m bits costs 2m + H(λ) bits and qubits, where H is polynomially bounded in λ and independent of q. A separate single-challenge construction uses O(n log n) qubits at LWE dimension n. For black-box comparison reductions with short classical releases we prove a sharp limiting rate of one half under the stated single-call or subquadratic fresh-call transfer conditions. The bound requires neither a common pre-release state nor simulation of the decoder. For a batch bound fixed at setup, a quantum storage bound on every branch for one efficiently identifiable receiver permits rate one.</p><p>The manuscript is licensed under CC BY 4.0 and the verification code under the MIT License.</p>",
+  "description": "First released on 2026-12-31 (v1 DOI: 10.5281/zenodo.25834734). Version 1.0.0 established plain-model LWE unbounded-batch PKE-UE-IND; version 1.1.0 extends the stateless construction to simultaneous unbounded-batch PKE-UE-STR and PKE-UE-IND with compact overhead independent of the batch bound, and proves both an information-theoretic impossibility bound for unrestricted commuting-operator PKE-UE and three non-Connes commuting-operator security interfaces.\n\nUnder uniform quantum polynomial-time decisional matrix LWE, one pair of classical keys serves every polynomial batch size q. The sender uses fresh coins for each ciphertext. After separation all q + 1 receivers learn the original secret key. Their probability of unanimously recovering a common uniform m-bit message is at most E[2^(-m)] plus a negligible term. For q chosen message pairs selected by a common fair bit, their probability of unanimously identifying the bit is at most one half plus a negligible term. Each ciphertext costs 2(m − min(m, λ)) + H(λ) bits and qubits, with H polynomial in the security parameter alone.\n\nThe commuting-operator extensions use nonuniform hardness with polynomial classical advice. They cover polynomial local question sets, quantum ports of polynomial joint dimension and dependence on the full secret release at either interface. An efficient splitter followed by unrestricted measurements on polynomially many qubits remains an open case. Separate constructions use O(n log n) qubits for one challenge and achieve rate one for a bounded batch under a storage limit at one receiver. A comparison bound explains when limiting rate one half is sharp for short releases.\n\nThe manuscript is licensed under CC BY 4.0 and the verification code under the MIT License.",
   "keywords": [
     "unclonable encryption",
     "public-key encryption",
     "learning with errors",
     "quantum cryptography",
     "comparison reductions",
-    "bounded quantum storage"
+    "bounded quantum storage",
+    "common recovery",
+    "commuting-operator correlations"
   ]
 }

@@ -4,10 +4,10 @@
 \usepackage{unicode-math}
 \usepackage{booktabs,array}
 \usepackage{enumitem}
-\usepackage[unicode,colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black]{hyperref}
+\usepackage[unicode,hidelinks]{hyperref}
 \hypersetup{pdftitle={Public-Key Unclonable Encryption from Plain LWE for Unbounded Polynomial Batches},
  pdfauthor={Qian Peng and Peiwei Wu},
- pdfsubject={Fresh challenges, comparison reductions and quantum storage}}
+ pdfsubject={Common recovery, indistinguishability and commuting-operator interfaces}}
 \urlstyle{same}
 \setlist{leftmargin=*,itemsep=3pt,topsep=5pt}
 \setlength{\emergencystretch}{2em}
@@ -21,7 +21,6 @@
 \newtheorem{lemma}{Lemma}
 \newtheorem{proposition}{Proposition}
 \allowdisplaybreaks[1]
-\newcounter{savednumber}
 \newcommand{\F}{\mathbb F_2}
 \newcommand{\Z}{\mathbb Z}
 \newcommand{\C}{\mathbb C}
@@ -50,36 +49,43 @@
 \newcommand{\epr}[1]{\href{https://eprint.iacr.org/#1}{IACR ePrint #1}}
 \newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
 \newcommand{\secnum}[1]{Section~\ref{#1}}
+\def\longpaperdate#1-#2-#3\relax{#3 \ifcase#2\or January\or February\or March%
+  \or April\or May\or June\or July\or August\or September\or October%
+  \or November\or December\fi\space #1}
 
 \title{Public-Key Unclonable Encryption from Plain LWE\\
 for Unbounded Polynomial Batches}
-\author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}\and Peiwei Wu}
-\date{December 31, 2026}
+\author{Qian Peng\thanks{Corresponding author. Email: \href{mailto:qianpeng@student.unimelb.edu.au}{\texttt{qianpeng@student.unimelb.edu.au}}}\and Peiwei Wu}
+\date{\longpaperdate 2026-12-31\relax}
 
 \begin{document}
 \maketitle
 \begin{abstract}
-We construct a stateless public-key encryption scheme under post-quantum
-decisional learning with errors. A single pair of classical keys serves
-every polynomial batch size. After seeing the public key, a quantum polynomial-time adversary
-chooses $q$ message pairs. A fair bit selects one column and the sender
-encrypts its entries independently. Even after all $q+1$ separated
-receivers learn the original secret key, their probability of identifying
-the bit unanimously is at most $1/2$ plus a negligible function.
-The proof converts common-mask prediction into local tests and compares
-the number of passing receivers across sub-batches. Each branch defers
-the choice of just one block key.
+A sender encrypts a message independently $q$ times under one classical
+public key. Can $q+1$ separated receivers all recover the message once
+they learn the original secret key? Assuming decisional matrix learning
+with errors is hard for uniform quantum polynomial-time algorithms, we
+construct a stateless scheme for which their joint success on a uniform
+$m$-bit message is at
+most $\mathbb E[2^{-m}]$ plus a negligible term. The same scheme bounds
+unanimous identification of a common bit selecting among $q$ chosen
+message pairs by $1/2$ plus a negligible term. One setup serves every
+polynomial batch size. Each ciphertext costs
+$2(m-\min(m,\lambda))+H(\lambda)$ bits and qubits with polynomial
+$H$ independent of the batch bound.
 
-An $m$-bit message costs $2m+H(\lambda)$ bits and qubits, where
-$H$ is polynomially bounded and independent of $q$. For one challenge we reduce the quantum
-part to $O(n\log n)$ qubits at LWE dimension $n$. We show that the
-limiting rate $1/2$ is sharp for a class of black-box comparison
-reductions with short releases, including adaptive fresh calls with
-subquadratic loss. For a bounded batch, a quantum storage limit on
-one identifiable receiver permits rate one.
+A normalized walk converts prediction over a large alphabet into local
+tests. An initial count comparison isolates the only test whose mean
+requires a computational argument. Correctness rules out security for
+unrestricted commuting-operator strategies. Under classical-advice
+hardness we prove security at three restricted interfaces without a
+Connes embedding assumption. Separate constructions give $O(n\log n)$
+qubits for one challenge at LWE dimension $n$, and rate one for bounded
+batches with a storage limit at one receiver. We also identify a class
+of comparison reductions with sharp limiting rate $1/2$.
 \end{abstract}
 
-\section{Introduction}\label{sec:intro}
+\section{Introduction}\label{part:intro}
 
 Suppose a sender encrypts two records. Each record has two possible
 versions, and the same decision determines which version of each
@@ -98,58 +104,108 @@ each a success probability of $1/2+1/(2p)$, while the probability of
 joint success is exactly $1/2$. Marginal advantages alone cannot settle
 the question.
 
-\subsection{One setup for every polynomial batch}
+\subsection{One setup for recovery and indistinguishability}
 
-Our security parameter is $\lambda$. We use ordinary decisional
-learning with errors (LWE) with a uniform secret, polynomial modulus
-and inverse-polynomial relative error. Section~\ref{sec:lwe} gives
-explicit parameters. A quantum polynomial-time (QPT) strategy has
-a worst-case polynomial time bound. We count each classical bit and
-each qubit as one unit of ciphertext length.
+Consider a second use of the same key. The sender encrypts one random
+string several times, each time with fresh coins.
+If the string has eight bits, a fixed guess succeeds with probability
+$1/256$. Bounding the success of any one bit by $1/2$ leaves a large
+gap. Multiplying eight binary bounds would require control of conditional
+successes after earlier answers, even though a receiver can make one
+joint measurement on its entire memory.
 
-\begin{theorem}[Unbounded polynomial-batch PKE-UE-IND]\label{thm:multi}
-Assume post-quantum decisional LWE as in \eqref{eq:basicLWE}.
-There is one uniform stateless scheme with classical keys and quantum
-ciphertexts such that, for every QPT strategy $\mathcal A$, there is a
-negligible function $\epsilon_{\mathcal A}$ bounding its advantage in
-the following experiment.
+We use the security parameter $\lambda$ and count a classical bit or a
+qubit as one unit of transmission. QPT means quantum polynomial time
+with a worst-case polynomial bound. A strategy consists of a chooser,
+a splitter and local receivers. It can retain quantum information at
+each step. All strategies and hardness assumptions are uniform unless
+explicitly qualified.
+
+\begin{theorem}[Simultaneous unbounded-batch PKE-UE-STR and PKE-UE-IND]
+\label{thm:joint}
+Assume the uniform QPT decisional matrix LWE assumption
+\eqref{eq:matrix}. There is a uniform stateless public-key scheme with
+classical keys and quantum ciphertexts satisfying both of the following
+guarantees. In each game setup takes $1^\lambda$ alone. After seeing
+$\pk$ the chooser specifies $q\ge1$ and the indicated classical data.
+The splitter receives the retained state and the $q$ fresh independent
+encryptions under $\pk$. It produces a joint state for $p=q+1$
+receivers. After separation they all receive the same original $\sk$
+and answer without communication.
 \begin{enumerate}
-\item Generate $(\pk,\sk)$ on $1^\lambda$ alone. Give $\pk$ to
-$\mathcal A$. It returns $q\ge1$ and a batch of classical pairs
-$(m_{i,0},m_{i,1})_{i=1}^q$, of equal length within each pair.
-It may retain a quantum state.
-\item Choose one independent fair bit $b$. Give the splitter fresh
-independent encryptions of $m_{i,b}$ under $\pk$ for all $i\in[q]$.
-The splitter produces a joint state for $p=q+1$ receivers.
-\item Give every receiver the same original $\sk$. They answer locally
-without communication. Then
-\[
- \Pr[\text{all }q+1\text{ answers equal }b]\le
-              \tfrac12+\epsilon_{\mathcal A}(\lambda).
-\]
+\item \emph{Common recovery (PKE-UE-STR).} The chooser specifies
+$m\ge1$. Draw an independent uniform $m$-bit string $b$ and encrypt it in
+every row. Each receiver guesses the entire string.
+\item \emph{Chosen pairs (PKE-UE-IND).} The chooser specifies $q$ pairs
+$(m_{i,0},m_{i,1})$, with equal lengths within each pair. Sample one
+independent fair bit $b$ and encrypt $m_{i,b}$ in row $i$. Each
+receiver guesses the bit.
 \end{enumerate}
-Both key lengths are polynomially bounded in $\lambda$ alone. For an
-$m$-bit message the length is $2m+H(\lambda)$ with $H$ polynomially bounded. The rate
-$m/(2m+H(\lambda))$ tends to $1/2$ when $m/H(\lambda)\to\infty$.
-Honest decryption is exact for all sufficiently large $\lambda$.
+For each uniform QPT strategy there is a negligible
+$\epsilon_{\mathcal A}$ such that the respective unanimous success
+probabilities satisfy
+\begin{equation}\label{eq:games}
+ \begin{aligned}
+  \Pr[\text{all recover }b]&\le \E[2^{-m}]+\epsilon_{\mathcal A}(\lambda),\\
+  \Pr[\text{all identify }b]&\le \tfrac12+\epsilon_{\mathcal A}(\lambda).
+ \end{aligned}
+\end{equation}
+Decryption is exact for all sufficiently large $\lambda$. Key lengths
+and $H(\lambda)$ are polynomially bounded in $\lambda$ alone. The
+length of an $m$-bit encryption is
+$2(m-\min(m,\lambda))+H(\lambda)$.
 \end{theorem}
 
-Thus one scheme covers every polynomial batch size $q(\lambda)$ in
-the $q\to q+1$ game. Even the choice of $q$ may depend on the public key.
-Setup takes no upper bound on the count or the message lengths.
-It uses no quantum random oracle (QROM), indistinguishability
-obfuscation (iO), functional encryption (FE), common reference string
-(CRS) or other trusted setup. Independence refers to the encryption
-coins conditional on the public key, the batch and $b$. Repeating
-a pair is allowed. Exact copies of a single sampled ciphertext,
-interleaved adaptive challenge requests, and tags prescribed by the
-adversary are outside the theorem. There is just one decision bit.
+The expectation in \eqref{eq:games} includes the choice of $m$.
+Guessing $0^m$ at every site attains the baseline. A public fixed
+target would have guessing probability one. The recovery experiment
+uses one uniform plaintext common to all rows. It makes no assertion
+about an arbitrary array of $2^m$ prescribed columns indexed by a
+uniform hidden address. The error is \emph{additive}. For growing $m$
+we do not prove an excess $o(2^{-m})$ or a multiplicative
+$1+o(1)$ guarantee.
+
+Setup requires no batch or length bound, trusted parameters, random
+oracle, indistinguishability obfuscation or functional encryption.
+Both the count and the messages can depend on the public key. Rows
+may repeat and their lengths may differ. The batch is chosen together.
+Copies of one sampled ciphertext, interleaved adaptive challenges and
+adversary-prescribed tags lie outside these experiments.
+
+\paragraph{Two ways to use the top layer.}
+The construction places a prefix of length $\min(m,\lambda)$ in a
+short encrypted token. Only the tail requires two classical slots.
+After a change of the token tables, both games ask for the value of
+one masked function at a common random point. We analyze the correct
+answer projections on a polynomial list of such points. A normalized
+walk controls their joint score even for an exponentially large
+alphabet. The mean of the resulting local test is small on a freshly
+sampled independent input. The proof uses this computational statement
+once, at the first branch, even if $q=1$. Every subsequent test has a
+pointwise operator mean bound.
+
+For the decision game alone a binary affine mask allows a shorter
+description of the tables and an explicit bound on every component.
+We record this implementation separately because its costs refer to
+different circuits.
+\begin{theorem}[Affine construction for unbounded polynomial batches]\label{thm:multi}
+Under \eqref{eq:matrix} a uniform stateless scheme with classical keys
+satisfies PKE-UE-IND of Theorem~\ref{thm:joint} for every QPT strategy.
+It releases the original $\sk$, has polynomial key lengths depending
+only on $\lambda$ and decrypts exactly for all sufficiently large
+$\lambda$. It uses $2m+H_{\rm aff}(\lambda)$ units per message, with
+$H_{\rm aff}=\Theta(\lambda^8\log^3\lambda)$ and
+$\Theta(\lambda^4\log^2\lambda)$ transmitted qubits.
+\end{theorem}
+In both schemes the rate tends to $1/2$ when the message length
+dominates the fixed overhead. The more general top circuit in
+Theorem~\ref{thm:joint} is charged in full in \eqref{eq:jointlayout}.
 
 \paragraph{Why following one sub-batch suffices.}
 A natural simulation prepares all public headers and later asks one
 secret key to open them to $q$ targets that are independent and
 uniform on $K$ bits conditional on the public transcript. With at most
-$2^h$ possible releases, success is at most $\min(1,2^{h-qK})$. The support calculation in Section~\ref{sec:delay}
+$2^h$ possible releases, success is at most $\min(1,2^{h-qK})$. The support calculation in Section~\ref{part:delay}
 explains why a larger set of public tags alone cannot solve this problem.
 
 Our proof tracks a count of successful tests. At a node with $t$
@@ -179,7 +235,7 @@ space when the sender needs only a single challenge. Here $n$ denotes
 the native LWE dimension.
 \begin{theorem}[Compact keys for one challenge]\label{thm:single}
 Under the packed LWE assumption in \eqref{eq:lwe}, there is a perfectly
-correct scheme satisfying the game of Theorem~\ref{thm:multi} for
+correct scheme satisfying the decision game of Theorem~\ref{thm:joint} for
 $q=1$ against every QPT strategy. At dimension $n\ge4$ it has
 \begin{align*}
  \abs{\pk}&=O(n^3\log^5 n),&
@@ -196,8 +252,8 @@ the advantage is negligible. For $m\ge64$ the selected entry uses
 $2m+O(m^{2/3}\log^2 m)$ units, giving rate $1/2-o(1)$.
 \end{theorem}
 
-The packed LWE family also suffices for all three
-constructions, as explained in Section~\ref{sec:lwe}.
+The packed LWE family also suffices for all these
+constructions, as explained in Section~\ref{part:lwe}.
 The controlled Pauli encoding handles both alternatives of a token
 at once. The public-key header then hides an entire group of
 unselected entries even in the presence of all selected entries.
@@ -222,7 +278,8 @@ We derive two decodable ensembles from a signed score. Neither a common
 pre-release state nor a hypothesis that the comparisons simulate
 decryption is required. Theorem~\ref{thm:single} attains the limiting
 rate in this class when the message dominates both release and overhead.
-The coherent proof of Theorem~\ref{thm:multi} uses a stronger interface.
+The coherent proofs of Theorems~\ref{thm:joint} and~\ref{thm:multi}
+use a stronger interface.
 
 \paragraph{When can one payload suffice?}
 Theorem~\ref{thm:storage} fixes a polynomial bound $Q$ at setup.
@@ -231,9 +288,23 @@ receiver has at most $n-\kappa-2\lambda$ qubits at the split, where
 $n$ is the quantum ciphertext length and $\kappa$ is the seed length.
 There is no separate classical storage bound within QPT.
 Only this receiver's marginal must survive a statistical replacement.
-The unrestricted computational rate above $1/2$ remains open here.
+For chosen pairs the computational rate above $1/2$ without a
+storage limit remains open here. For common recovery with ordinary
+IND-CPA, a single tail slot already gives limiting rate one
+(Section~\ref{part:rates}).
 
-\subsection{Relation to prior work}\label{sec:prior}
+\paragraph{What assumptions on the receivers are needed?}
+Under a computational assumption, the distinction between an
+inefficient splitter and inefficient measurements after separation
+matters. Theorem~\ref{thm:boundary} gives an unconditional obstruction
+in the unrestricted model. Section~\ref{part:interfaces} permits a
+commuting device on polynomial local question sets or on quantum
+ports of polynomial joint dimension. The entire secret release can
+also index either device. These extensions use nonuniform QPT
+hardness with polynomial classical advice, without assuming Connes
+embedding.
+
+\subsection{Relation to prior work}\label{part:prior}
 
 \paragraph{The game and the public key.}
 Broadbent and Lord~\cite{bl} introduced the indistinguishability
@@ -244,6 +315,11 @@ and~1.2]{akllz} obtained one-time indistinguishability and a public-key
 consequence in the QROM. Majenz, Schaffner and
 Tahmasbi~\cite[Theorems~5.1 and~6.2]{mst} studied uniform-message
 recovery and simultaneous one-way-to-hiding.
+Chevalier, Hermouet and Vu~\cite{chv} investigate plain-model
+unclonability through coset states. Ananth and Behera~\cite{ab}
+develop a modular approach using unclonable obfuscation, including
+a route to public-key encryption. Here the computational input is
+a single decisional matrix LWE family.
 
 The common bit, list of pairs and unanimity event come from
 \c{C}akan, Goyal, Kitagawa, Nishimaki and
@@ -257,8 +333,10 @@ functions for arbitrary polynomial counts and with LWE for a bound
 fixed in advance. Their Theorem~28 gives multi-challenge
 indistinguishability in the QROM. Their Definition~39 and
 Theorems~29--31 address copies of one sampled ciphertext.
-The question here is how to obtain the fresh-batch decision guarantee
-in the plain model from LWE with a single setup for all polynomial counts.
+Our two experiments ask for fresh-batch decision and common uniform
+recovery with a single plain-model setup. The latter keeps the same
+target across all rows. Its baseline depends on the message length,
+which may itself be chosen after publication of the key.
 
 The quantum pigeonhole lemma of \cite[Theorem~10]{cgky} finds
 two simultaneous distinguishers at a common transition under spectral
@@ -276,8 +354,10 @@ Section~8]{clx} show for two parties with a common mask that
 $p_{\rm search}\ge(2p_{\rm pred}-1)^4$ in the advantageous regime,
 and give efficient procedures using controlled reflections.
 Ananth~\cite[Theorems~3.1 and~4.4]{ananth} treats binary and
-finite-field common challenges. Our Lemma~\ref{lem:mask} keeps
-all $p$ receivers in one event. The resulting local circuits check
+finite-field common challenges. Lemma~\ref{lem:mask} keeps
+all $p$ receivers in one event for the affine predicate.
+Lemma~\ref{lem:walk} works directly with correct-symbol projections
+and the baseline $1/d$ for an alphabet of size $d$. The resulting local circuits check
 a supplied string. They need never output a guess for the string.
 
 The Ananth--Ragavan--Sahai paper~\cite[Theorem~4.1]{ars} combines
@@ -295,15 +375,18 @@ and Culf~\cite[Theorems~2 and~5]{bbc} bound the full Clifford scheme
 and single-bit games via observable overlap. Botteron, Designolle
 and Fawzi~\cite[Propositions~5.2 and~5.9]{bdf} bound joint guessing
 with bounded local dimensions and treat a separate distinguishing
-criterion, respectively. The anticommuting family discussed by
-Botteron~\cite{bot} differs from the orthogonal family here.
-Section~\ref{sec:storage} uses the Clifford token of
+criterion, respectively. Botteron~\cite{botthesis} relates nonlocal games and quantum
+cryptography, including the one-bit guessing problem. The
+anticommuting family studied in \cite{bot} differs from the
+orthogonal family here.
+Section~\ref{part:storage} uses the Clifford token of
 \cite[Definition~11]{bbc}.
 
-Peng and Wu~\cite[Theorem~1 and Section~3]{pw} use $5n-3$ key bits,
-real signs and a polynomial cubing map to distinguish unordered pairs
-of endpoints. Column reversal interchanges Toeplitz and Hankel hashes.
-Section~\ref{sec:block} instead uses fourth roots of unity and a
+In the original preprint, Peng and Wu~\cite[Theorem~1 and
+Section~3]{realsigns} use $5n-3$ key bits, real signs and a polynomial
+cubing map to distinguish unordered pairs of endpoints. Column
+reversal interchanges Toeplitz and Hankel hashes.
+Section~\ref{part:block} instead uses fourth roots of unity and a
 symmetric Hankel quadratic form. It separates \emph{ordered} pairs,
 including the two orientations of an edge, with $L+3n-2$ key bits
 for $L$ input bits. We give the covariance calculation explicitly.
@@ -312,9 +395,13 @@ for $L$ input bits. We give the covariance calculation explicitly.
 Hiroka, Kitagawa, Nishimaki and Yamakawa~\cite[Theorem~8.1,
 Corollary~8.4 and Appendix~E, Lemma~E.2]{hkny} use decomposable
 quantum randomized encoding for expansion and receiver non-committing
-encryption for the public-key conversion. See Hiroka, Morimae,
-Nishimaki and Yamakawa~\cite[Definition~2.17 and Theorem~2.18]{hmny}
-and Kitagawa et al.~\cite[Theorem~7.2]{knty} for the latter primitive.
+encryption for the public-key conversion. Kitagawa et
+al.~\cite[Theorem~7.2]{knty} establish secret-key receiver
+non-committing encryption against probabilistic polynomial-time (PPT)
+adversaries. Hiroka, Morimae, Nishimaki and
+Yamakawa~\cite[Definition~2.17 and Theorem~2.18]{hmny} extend the
+formulation and guarantee to both secret-key and public-key
+encryption against QPT adversaries.
 The two-branch method has roots in Canetti, Halevi and Katz~\cite{chk}.
 Katz, Thiruvengadam and Zhou~\cite[Definition~4.3]{ktz} treat bounded
 multi-message openings. Nielsen~\cite{nielsen} studies the limits
@@ -322,7 +409,13 @@ of non-committing encryption. Our layers perform a short classical
 choice, and the only delayed quantum-key opening along a path occurs
 after reaching a singleton.
 
-\paragraph{What the one-challenge parameters measure.}
+\paragraph{An optional conditional comparison for one challenge.}
+The proofs of Theorems~\ref{thm:joint}--\ref{thm:storage} are
+self-contained under their stated assumptions and independent of
+\cite{realsigns}. We quote the first two bounds below for comparison.
+The real-sign bound and key length refer specifically to the original
+deposit cited in \cite{realsigns}.
+
 Compare three one-time encodings of $t=1+\kappa$ bits on the same
 $r=t+2n+1$ qubits, with $\kappa$ from \eqref{eq:stream}. The final
 column bounds joint success minus $1/2$ for a pair of messages.
@@ -333,21 +426,23 @@ column bounds joint success minus $1/2$ for a pair of messages.
 Encoding & Inner key & Excess bound\\
 \midrule
 Full Clifford~\cite[Theorem~2]{bbc} & Uniform projective Clifford & $1/(2\sqrt d)$\\
-Real signs~\cite[Theorem~1]{pw} & $5r-3$ fair bits & $(9/4)2^{-n/12}$\\
+Real signs~\cite[Theorem~1]{realsigns} & $5r-3$ fair bits & $(9/4)2^{-n/12}$\\
 Controlled Pauli (Proposition~\ref{prop:pair}) & $h_0$ fair bits in \eqref{eq:compact} & $2^{-n-1}$\\
 \bottomrule
 \end{tabular}
 \end{center}
 Here $d=2^{r-t+1}$, so the first bound is $2^{-n-2}$.
 The full Clifford key has $\Theta(r^2)$ bits of entropy by the
-basis count in Section~\ref{sec:storage}. This ideal distribution
-uses the whole group modulo global phase. Section~\ref{sec:storage}
+basis count in Section~\ref{part:storage}. This ideal distribution
+uses the whole group modulo global phase. Section~\ref{part:storage}
 accounts separately for the error of a fixed-length sampler.
 The second bound is $(9/4)2^{-(r-t-1)/24}$ before substitution
 and holds even for commuting measurements. Both earlier schemes
 give perfect decryption.
 
-In fact, combine the second row with the public-key conversion of
+Assuming the one-time security bound of
+\cite[Theorem~1]{realsigns}, one obtains an alternative construction
+by combining the second row with the public-key conversion of
 \cite[Appendix~E]{hkny}, a bitwise two-branch header using
 \eqref{eq:bitlength}, and Proposition~\ref{lem:slots}. For $\ell=5r-3$
 inner key bits the public and secret lengths and the overhead beyond
@@ -361,11 +456,13 @@ $2m$ are respectively
 \]
 Each key includes the stream matrix. Indeed $\ell=\Theta(n\log n)$,
 $p_1=O(n^2\log^3 n)$ and $s_1,c_1=O(n\log n)$.
-This combination already matches the qubit and ciphertext orders of
-Theorem~\ref{thm:single} with smaller key bounds. Our contribution
-there is the controlled Pauli normal form for a whole pair, its explicit
-error and the packed analysis retaining all selected sums. The extension to arbitrary polynomially bounded lengths in this
-comparison uses our two-slot argument. The one-time estimates alone
+This conditional construction matches the qubit and ciphertext orders
+of Theorem~\ref{thm:single} with smaller key bounds. The extension to
+arbitrary polynomially bounded lengths in this comparison uses our
+two-slot argument. Theorem~\ref{thm:single} uses the third row, for
+which we prove the controlled Pauli normal form for a whole pair,
+the explicit error bound and the packed estimate retaining all
+selected sums. The one-time estimates alone
 give no excess-count argument for Theorem~\ref{thm:multi}.
 
 Bartusek and Goldin~\cite[Definition~2.6, Theorem~3.8
@@ -385,31 +482,37 @@ copy protection and a multi-challenge coset game. The leased object can be a dec
 for pseudorandom function evaluation or signing~\cite[Sections~8
 and~10]{knp2}, or a quantum inversion trapdoor~\cite{knsy}.
 Here the objects split are ciphertexts and the classical key goes to
-every receiver. The untelegraphable encryption results of Broadbent,
-Culf and Rochette~\cite{bcr} impose a classical intermediate record
-or analyze a growing number of outputs. We allow entangled outputs
+every receiver. Champion, Kitagawa, Nishimaki and Yamakawa~\cite{ckny} study
+untelegraphable encryption, where the intermediate record is classical.
+Broadbent, Culf and Rochette~\cite{bcr} give optimal constructions
+and relate that restriction to the limit of many outputs. We allow entangled outputs
 at the specific threshold $q+1$.
 
 Nayak~\cite[Theorems~2.3 and~2.4(2)]{nayak} treats both individual
 bits and whole-string guessing. Equation~\eqref{eq:sorted} is the
-conditional classical form of the latter bound. Section~\ref{sec:compare}
+conditional classical form of the latter bound. Section~\ref{part:compare}
 also treats unequal ensembles and signed scores. The storage
 restriction follows the model of Damg{\aa}rd, Fehr, Salvail and
 Schaffner~\cite{dfss}, with the memory condition imposed at the split.
-Section~\ref{sec:fresh} compares the exponent in our fresh-call
+Section~\ref{part:fresh} compares the exponent in our fresh-call
 theorem with the quadratic challenge transfer of Kim, Jeon, Lee and
 Kim~\cite{kim} for proofs of no intrusion.
 
 \paragraph{Organization.}
-Sections~\ref{sec:slots}--\ref{sec:lwe} give the shared classical
-ingredients. Sections~\ref{sec:tests}--\ref{sec:quantifiers}
-prove Theorem~\ref{thm:multi}. Sections~\ref{sec:pauli}--\ref{sec:length}
-give the compact alternative. Sections~\ref{sec:compare}--\ref{sec:fresh}
-establish the comparison bounds. Section~\ref{sec:delay} separates
-them from delayed opening, and Section~\ref{sec:storage} proves the
-storage result.
+Sections~\ref{part:slots}--\ref{part:lwe} specify the models, the
+two-slot reduction and the LWE parameters. Sections~\ref{part:tests}--\ref{part:block}
+develop the local tests, count comparison and singleton estimate.
+Sections~\ref{part:tables}--\ref{part:quantifiers} give the two batch
+constructions and their common reduction.
+Sections~\ref{part:interfaces}--\ref{part:rates} treat commuting devices
+and rate variants. Sections~\ref{part:pauli}--\ref{part:length} give
+the compact single-challenge alternative.
+Sections~\ref{part:compare}--\ref{part:delay} establish the comparison
+bounds and distinguish delayed opening.
+Section~\ref{part:storage} proves the storage result and
+Section~\ref{part:checks} describes the finite checks.
 
-\section{The game and the two-slot reduction}\label{sec:slots}
+\section{Security experiments and the two-slot reduction}\label{part:slots}
 
 \subsection{Conventions and experiment}
 
@@ -425,27 +528,36 @@ registers and private coins are discarded. Perfect correctness means
 that the honest output equals the input with probability one for each
 message. Keys contain no discarded setup randomness.
 
-The experiment of Theorem~\ref{thm:multi} is our security game.
+In the chosen-pair experiment of Theorem~\ref{thm:joint} write
+$m_{i,b}$ for the selected message.
 Conditional on $\pk$, the choices and $b$, the splitter receives the product
 $\bigotimes_{i=1}^q\enc(\pk,m_{i,b})$ together with the retained
 register. The splitter's output registers $B_1,\ldots,B_{q+1}$
 can be arbitrarily correlated. After separation receiver $i$ has
 only $B_i$ and the common release, in addition to the public data.
 
-We abbreviate this requirement as PKE-UE-IND. Strategies use
+For PKE-UE-STR replace the product by
+$\enc(\pk,b)^{\otimes q}$, where $\enc(\pk,b)$ denotes the
+\emph{averaged} encryption state. This product uses independent
+coins in every factor. In both games the baseline is subtracted
+from the unconditional unanimous score.
+
+In the computational model strategies use
 finite-dimensional spatial tensor products and may share entanglement.
 The local algorithms can be chosen by the splitter and included in the
 output registers. A negligible function is eventually smaller than
 every inverse polynomial. All message lengths and the total running
 time of a strategy are polynomially bounded. The single-challenge game
 sets $q=1$. A pre-release distinguisher can copy its classical guess to
-both receivers, so either construction implies ordinary quantum-secure
+both receivers, so the decision guarantee implies ordinary quantum-secure
 IND-CPA for classical messages. Public encryption queries need no
-oracle. The proofs work for uniform algorithms, or for nonuniform
-circuits with the same advice convention in the assumption and game.
+oracle. The main result assumes uniform QPT hardness. Its proof
+also works with polynomial classical advice if the hardness hypothesis
+is strengthened accordingly. No nonuniform hardness is inferred from
+uniform hardness.
 
 We use distinguishers whose binary acceptance test is the joint winning
-event. Knowing the sampled bit, a single machine can run the split and
+event. Knowing the target, a single machine can run the split and
 then each prescribed local circuit on its own register. Testing their
 classical answers uses the joint state once. At a computational transition we compare unconditioned
 acceptance probabilities, keeping the sign until telescoping is complete.
@@ -467,29 +579,93 @@ constructions.
 \toprule
 Scope & Meaning\\
 \midrule
-Section~\ref{sec:basic} & $p_0,s_0,c_0$ are public, secret and ciphertext
-bit lengths, also used in \eqref{eq:layout} and as $p_P,s_P,c_P$ in
-Section~\ref{sec:storage}. $N_0$ counts rows.\\
+Section~\ref{part:basic} & $p_0,s_0,c_0$ are public, secret and ciphertext
+bit lengths, used in \eqref{eq:jointlayout} and \eqref{eq:layout} and as $p_P,s_P,c_P$ in
+Section~\ref{part:storage}. $N_0$ counts rows.\\
 Packed parameters & $p_0=4n$ counts rows, $c_0=2w+2$ budgets sampler
 bits per error, $g$ counts emitted bits and $B$ counts steps.
 The bit lengths are $p_1,s_1,c_1$.\\
 Batch proof & $B$ is the tag alphabet size, $p=q+1$ counts receivers,
-$N_0$ in the mask proof is a harmonic operator and $P_*$ is the root
+$N_0$ in the affine mask proof is a harmonic operator and $P_*$ is the root
 probability. In a layer $n$ counts inputs and $g=1+\kappa$ counts
 label bits. In the block $n$ counts qubits and $t$ is a private suffix.
 In the path argument $t$ counts ciphertexts and $h$ is a target exponent.\\
 Compact token & $n$ is the packed LWE dimension, $t=1+\kappa$ the token
 length and $s_0=2n+1$ the suffix length. $P_*$ is a basis matrix
 and $B_0'$ a matrix block, distinct from the packing width $B_0$.\\
-Sections~\ref{sec:compare}--\ref{sec:fresh} & $p$ is a public key,
+Sections~\ref{part:compare}--\ref{part:fresh} & $p$ is a public key,
 $B$ a score budget, $K=2^h$ a release alphabet size bound and $q$ in
-Section~\ref{sec:fresh} a call bound. Elsewhere $K$ in the batch and
+Section~\ref{part:fresh} a call bound. Elsewhere $K$ in the batch and
 opening arguments counts key bits.\\
-Section~\ref{sec:storage} & $q$ again counts challenges, $n$ counts
+Section~\ref{part:storage} & $q$ again counts challenges, $n$ counts
 transmitted qubits and $H$ is the Clifford tape length.\\
 \bottomrule
 \end{tabular}
 \end{center}
+
+\subsection{Correctness and unrestricted commuting strategies}\label{part:boundary}
+
+In a commuting-operator correlation, denoted by $C_{qc}$, local
+measurement effects belong to mutually commuting unital von Neumann
+algebras on one Hilbert space. Joint probabilities are expectations
+of products in a common state. This definition imposes no running-time
+bound. For a quantum ciphertext as input we also specify the channel
+from the ciphertext to the joint state. In the unrestricted model this
+channel is arbitrary and can depend on the public key. The model
+includes finite-dimensional strategies with unlimited computation.
+
+\begin{samepage}
+\begin{theorem}[Information-theoretic obstruction]
+Consider\label{thm:boundary} public encryption with a classical public key, no shared
+private information at the sender, and a single challenge drawn
+uniformly from a public alphabet of size $D>1$. If the average
+decryption error is $\epsilon_{\rm dec}$, the unrestricted
+commuting-operator value satisfies
+\begin{equation}\label{eq:obstruction}
+   \omega_{qc}^{\mathrm{unrestricted}}\ \ge\ 1-\epsilon_{\rm dec}.
+\end{equation}
+This includes two distinct equiprobable alternatives in the decision
+game.
+\end{theorem}
+\end{samepage}
+
+\begin{proof}
+At public key $u$ write $\rho_{u,b}$ for the encryption ensemble of
+symbol $b$, including any classical registers in an orthogonal basis.
+Given $u,b$ the ensemble is independent of the private key $s$
+compatible with $u$. If $M_{s,b}$ are the honest decoding effects,
+include a failure outcome and form the convex combination
+\[
+                 M^{\rm av}_{u,b}=\sum_s \Pr[s\mid u] M_{s,b}.
+\]
+A classical outcome admits two identical classical marginals by the
+diagonal embedding. The two readout algebras commute. Consequently
+the set of admissible unanimous scores contains
+\[
+ \E_{u,b}\Tr(M^{\rm av}_{u,b}\rho_{u,b})
+   =\E_{u,s,b}\Tr(M_{s,b}\rho_{u,b})=1-\epsilon_{\rm dec}.
+\]
+The identity requires no efficient description of the averaged POVM.
+\end{proof}
+
+Thus even at $q=1$ negligible decryption error rules out the baseline
+$1/D$ plus a negligible term under this quantifier. Computational
+assumptions cannot change the inclusion of scores in
+\eqref{eq:obstruction}. Infinite dimension plays no role in the lower
+bound.
+
+\paragraph{The intermediate model.}
+Suppose instead that the splitter is QPT and the receivers may make
+unrestricted measurements after release on polynomially many qubits.
+Theorem~\ref{thm:boundary} does not settle this model. Conversely,
+a polynomial number of qubits admits exponential dimension. Even a
+classical transcript can specify exponentially many measurement
+settings. An arbitrary measurement on such a space need not have
+a polynomial circuit, whereas our computational comparisons require
+efficient tests, including controlled calls and adjoints. This case
+remains open here. Section~\ref{part:interfaces} specifies three
+interfaces at which the comparison can be made without a spatial
+approximation hypothesis.
 
 \subsection{Two slots for a message of any length}
 
@@ -520,7 +696,7 @@ Decryption reads $(J,z)$ from $L$ and returns $C_J+G_M(z)_{[m]}$.
 The slot lengths give $m$. Correctness transfers exactly.
 
 \begin{proposition}[Length extension with a common decision]\label{lem:slots}
-For any strategy in the batch game there is a token strategy
+For any QPT strategy in the chosen-pair game there is a token strategy
 with the same challenge count and receiver count such that
 \[
  p_{\rm long}\le p_{\rm token}+Q\Delta_G ,
@@ -570,7 +746,7 @@ simulated choice. Random orientation gives the right joint law.
 The reduction uses one short challenge per long challenge. It needs
 the corresponding multi-challenge guarantee for the tokens.
 
-\subsection{A reference register shared by two tests}\label{sec:choi}
+\subsection{A reference register shared by two tests}\label{part:choi}
 
 An effect is a positive contraction, and a positive operator-valued
 measure (POVM) is a family of effects summing to the identity. The
@@ -583,11 +759,17 @@ half of $d^{-1/2}\sum_j\ket{j,j}$. Expansion in this basis gives
 The transpose is in the displayed basis. Auxiliary states fixed
 independently of the input variables can be absorbed in $\Phi$.
 In products of marginal tests the reference remains shared.
+For commuting outputs one can equivalently use a unital completely
+positive map from the joint output algebra to input matrices.
+Composing its matrix amplification with the maximally entangled
+vector state gives the same identity for a state on the reference
+and output algebra. This formulation does not require a density
+matrix on an infinite output space.
 
 \begin{proposition}[One shared reference]\label{lem:overlap}
 Let $U=(U_{ij})$ and $V=(V_{jl})$ be block matrices over the same
-reference, with the first family of blocks acting on one receiver
-group and the second on a disjoint group. If
+finite reference, with the two families of blocks in mutually
+commuting receiver algebras. If
 \[
  \sum_{ij}U_{ij}^*U_{ij}\preceq b I,\qquad
  \sum_{jl}V_{jl}V_{jl}^*\preceq b' I,
@@ -622,7 +804,7 @@ gives the analogous row bound. This argument also works for a
 tensor product of independent key families, with the constants
 multiplied, since the coefficient map then factors.
 
-\section{Plain decisional LWE and the two parameter choices}\label{sec:lwe}
+\section{Plain decisional LWE and the two parameter choices}\label{part:lwe}
 
 The proof for fresh batches needs two classical primitives. One is
 bit public-key encryption $P$ with post-quantum IND-CPA security.
@@ -632,7 +814,7 @@ storage constructions, then specify a packed choice for which the
 public stream matrix reduces the token length. Each implementation
 uses a single ordinary matrix LWE assumption. One can use the packed assumption throughout.
 
-\subsection{A stream with no public parameters}\label{sec:basic}
+\subsection{A stream with no public parameters}\label{part:basic}
 Take $\lambda\ge2$ and put
 \[
  w_0=10\ceil{\log_2(\lambda+1)},\qquad P_0=2^{w_0},\qquad
@@ -641,11 +823,14 @@ Take $\lambda\ge2$ and put
 For a uniform $N_0\times\lambda$ matrix $A$ over $\Z_{P_0}$, a
 uniform secret $v$, a uniform $N_0$-vector $u$ and independent
 integer errors of weights $\exp(-\pi j^2/\lambda^2)$, the assumption is
-\begin{equation}\label{eq:basicLWE}
+\begin{equation}\label{eq:matrix}
           (A,Av+e\bmod P_0)\simeq_c(A,u).
 \end{equation}
 All these samples are independent. The symbol $\simeq_c$ denotes
-indistinguishability by QPT tests. We use the matrix form of
+indistinguishability by uniform QPT tests in Theorem~\ref{thm:joint}.
+The nonuniform variant used in Sections~\ref{part:interfaces}
+and~\ref{part:rates} allows a polynomial-length classical advice
+string depending only on the dimension. We use the matrix form of
 Regev's assumption~\cite{regev} directly.
 
 \paragraph{Sampling.} In implementations truncate the errors to
@@ -692,7 +877,7 @@ With the matrix first in the serialization, its bits persist in the real
 iteration. The input to the next comparison is uniform because the
 preceding output in that hybrid was uniform.
 
-\subsection{Parameters for the packed construction}\label{sec:packpars}
+\subsection{Parameters for the packed construction}\label{part:packpars}
 
 All parameter symbols in the remainder of this section are local
 to the packed choice. In particular $p_0$ now counts rows and
@@ -874,28 +1059,31 @@ We use this argument only where the corresponding secret is never
 released.
 
 \paragraph{Using only the packed assumption throughout.}
-In Theorems~\ref{thm:multi} and~\ref{thm:storage} one may instead
+In Theorems~\ref{thm:joint}, \ref{thm:multi} and~\ref{thm:storage} one may instead
 use \eqref{eq:bitlength} and include a uniform $p_0\times n$ matrix
 in each independently drawn initial seed. Output that matrix followed
 by the column in \eqref{eq:stream}. The matrix stays in the iterated
 prefix. Uniformity of the whole input is required only at the step
 under comparison in the hybrid. Both seed and output have gained
 $p_0na$ bits, so the stretch remains $g>0$. Keep one extra bit
-per step as in Section~\ref{sec:basic}. The joint pseudorandomness
+per step as in Section~\ref{part:basic}. The joint pseudorandomness
 needed here is exactly \eqref{eq:lwe} projected to $p_0$ rows, up
 to the sampler error. This realizes the two primitives from
-\eqref{eq:lwe} alone. We use the lengths of Section~\ref{sec:basic}
+\eqref{eq:lwe} alone. We use the lengths of Section~\ref{part:basic}
 when displaying the costs of the batch and storage schemes.
 
-\section{Local tests and a shared prediction mask}\label{sec:tests}
+\section{Local tests for a common prediction problem}\label{part:tests}
 
 A receiver can sometimes check a proposed string much more easily
-than it can produce the string. We use only a binary test for the
-proposal. The crucial requirement is a bound on its mean acceptance
-operator. This bound can be used even when the actual input is a
-quantum program produced by the splitter.
+than it can produce the string. We use a binary test for the proposal.
+At positive depth we need a bound on its mean acceptance operator,
+even when the input contains a quantum program from the splitter.
+At the root of the simultaneous construction we will only need an
+averaged score on a fresh, independent proposal.
 
-All Hilbert spaces in the proof are finite dimensional. A binary test on a receiver
+Circuit workspaces are finite dimensional. The statistical walk,
+count and block estimates also apply to commuting algebras.
+A binary test on a receiver
 is represented by an effect $0\le E\le I$. For a list of effects on different
 receivers put
 \[
@@ -903,7 +1091,8 @@ receivers put
        \bigotimes_{i=1}^p
        \begin{cases} E_i & i\in S,\\ I-E_i & i\notin S.\end{cases}
 \]
-Use $I$ for $k\le0$ and zero for $k>p$. When substituting one effect $U$ for $V$
+In the commuting model read the tensor signs between sites as
+products. Use $I$ for $k\le0$ and zero for $k>p$. When substituting one effect $U$ for $V$
 the difference is $(U-V)\otimes D$, where $0\le D\le I$ is the event of
 \emph{exactly} $k-1$ hits on the other receivers. This follows by conditioning on
 those hits. Consequently local order inequalities with additive scalar errors give
@@ -916,18 +1105,19 @@ A family $E_i(x)$ has \emph{mean bound} $\alpha$ if
 \end{equation}
 We require this for every fixed choice of the other inputs to the test. The state
 actually tested can depend arbitrarily on $x$. Efficient tests will be uniform
-quantum circuits using clean scratch space. The input register includes any private
-advice, retained randomness, and any local program supplied by the splitter. One
+quantum circuits using clean scratch space. The input register includes private
+memory, retained randomness and any local program supplied by the splitter. One
 may use a fixed universal circuit controlled by such a program, without
 conditioning on a program measured at the split. Measurements and randomness within
-a test may be purified by retaining their records. Receiver advice need never be
-copied or prepared by a reduction.
+a test may be purified by retaining their records. The reduction never needs a second
+copy of the receiver input.
 
-\subsection{Circuit convention and binomial filters}
+\subsection{Circuit convention and binomial filters}\label{part:filters}
 
 The reduction has uniform descriptions of the receiver dilations,
-including coherent controls and adjoints. Quantum advice is an input
-register throughout. The gate convention allows the adjoints and
+including coherent controls and adjoints. The receiver's quantum
+input, including any state prepared by the splitter, remains an
+input register throughout. The uniform game has no external advice. The gate convention allows the adjoints and
 controlled versions of the elementary gates, or their synthesis
 to negligible error. In the latter case take, for example, operator
 norm error $2^{-\lambda}$ per elementary use. A telescoping norm
@@ -990,8 +1180,315 @@ of a challenge state, no second copy of advice, and no rewinding of a cryptograp
 challenger. It is important that efficient local circuit descriptions are
 available. We do not assume inverse access to an opaque physical receiver.
 
-\subsection{From common-mask prediction to local tests}\label{sec:mask}
+\subsection{A common panel of correct answers}\label{part:walk}
 
+For a binary affine predicate, the signed observable of a receiver
+separates the measurement from the correct answer. A projection for
+one of $d$ symbols has no such representation with a single sign.
+Instead we use the correct projections themselves. A common panel is
+a list of $T$ questions with one prescribed correct symbol $a_t$ at
+each index. All receivers see the same uniform index $t$. The panel
+is a proof device. Its size will be polynomial even when $d$ is
+exponential.
+
+Let $P_{it}$ be the orthogonal projection accepting symbol $a_t$ at
+site $i$. For circuits conjugate the output measurement by a purified
+circuit, with malformed answers assigned a valid symbol. General
+POVMs may be dilated locally. The column $(\sqrt{E_a})_a$ is an
+isometry and extends on a doubled space by the usual block unitary
+with complementary range and domain projections. Auxiliary spaces at
+different sites are separate. We allow mutually commuting algebras
+and take a unit vector $v$ representing the state, passing to a
+vector representation if necessary. Define
+\[
+ W=\frac1T\sum_{t=1}^T\prod_iP_{it},\qquad
+ F_i=\frac1T\sum_{t=1}^T P_{it},\qquad \alpha=1/d,\quad d\ge2 .
+\]
+The projections at one site may fail to commute. The following
+calculation requires only a projection for the tested answer at each
+index.
+
+Choose a positive inverse-polynomial dyadic $\tau\le1/32$. Put
+$c=\alpha+3\tau$, $\delta=\tau^2$, $c'=c/(1-\tau)$ and choose an integer
+$L\ge\lambda/\tau^2$. At one site omit $i$. Enlarge the space once,
+with clean inclusion $J$, and take a projection $R$ with
+\[
+ J^*RJ=r(F),\qquad
+ r(u)=\Pr[\operatorname{Bin}(L,u)\le L(\alpha+2\tau)].
+\]
+For example the diagonal blocks $r(F),I-r(F)$ and off-diagonal
+blocks $\sqrt{r(F)(I-r(F))}$ give such a projection. We shall use
+the circuit dilation when implementing the test. Write
+$S=I-R$, $P'_t=JP_tJ^*$ and $F'=JFJ^*$. Since $ur(u)\le c$ for
+$u\le c$ and $r(u)\le e^{-2L\tau^2}\le c$ for $u>c$ eventually,
+\[
+ \|RF'R\|=\|F^{1/2}r(F)F^{1/2}\|\le c .
+\]
+The factor $1/c$ in the continuation map below uses precisely this
+estimate. Define
+\begin{equation}\label{eq:continuation}
+ \Phi(Z)=\frac1{cT}\sum_t RP'_t ZP'_t R,\qquad
+ D=\sum_{j\ge0}(1-\tau)^j\Phi^j(S),\qquad A=D+\delta I.
+\end{equation}
+The positive map has $\Phi(I)\preceq R$, so the series converges in
+norm. Iterating $X\mapsto S+(1-\tau)\Phi(X)$ from zero gives
+$0\preceq D\preceq I$. The stop projection satisfies $DS=SD=S$.
+In particular $A$ commutes with $S$ and equals $1+\delta$ on its
+range. The fixed point equation gives
+\begin{equation}\label{eq:walkbound}
+       \frac1T\sum_t RP'_t A P'_t R\preceq c'A .
+\end{equation}
+
+\begin{lemma}[Normalized walk]\label{lem:walk}
+Let $w$ be $v$ with all the new scratch clean. Set
+\[
+ M=\ceil{2\lambda/\tau},\quad K=\ceil{\lambda/\delta},\quad
+ D_0=\sum_{j<M}(1-\tau)^j\Phi^j(S),\qquad E=I-(I-D_0)^{2K}
+\]
+at each site. For polynomially bounded $p$ and all sufficiently large
+$\lambda$,
+\begin{equation}\label{eq:panelwalk}
+ \langle v,Wv\rangle \le c'+6p^2\sqrt{3\delta+3P_*},
+ \qquad P_*=\langle w,\prod_i E_i w\rangle .
+\end{equation}
+The same $P_*$ is obtained with the local effects compressed to the
+initial clean spaces.
+\end{lemma}
+
+\begin{proof}
+A large score must involve every site. To keep the loss polynomial
+in $p$, distribute the input vector according to the local potentials
+instead of taking a $p$th root. Let
+\[
+ N=\Big(\sum_i A_i^{-1}\Big)^{-1},\qquad
+ w_i=A_i^{-1}Nw,\qquad h=\langle w,Nw\rangle .
+\]
+By joint functional calculus, $\sum_i w_i=w$, $A_iw_i=Nw$,
+$\|w_i\|\le1$, and $b_{ij}=\langle w_i,w_j\rangle\ge0$ with
+$\sum_{ij}b_{ij}=1$. Moreover
+$\|S_i w_i\|^2\le\langle w_i,A_iw_i\rangle\le h\le2$.
+
+For $i\ne j$ put $Z=(A_iA_j^{-1})^{1/2}$. Using
+\eqref{eq:walkbound} and $Z^2w_i=w_j$ gives
+\[
+ \E_t\|ZP'_{it}R_iw_i\|^2\le c'b_{ij}.
+\]
+For the stop part the crucial inequality is $S_i\preceq A_i^2$,
+which follows from the exact action of $A_i$ on the stop space. Thus
+\begin{align}
+ \E_t\|ZP'_{it}S_iw_i\|^2
+ &\le (1+\delta)\langle w_i,S_i A_j^{-1} w_i\rangle \notag\\
+ &\le (1+\delta)\langle w_j,A_j w_j\rangle\le2h .
+ \label{eq:stoppart}
+\end{align}
+The last comparison uses $A_iw_i=A_jw_j$. By the triangle inequality
+in the averaged norm, $\E_t\|ZP'_{it}w_i\|^2$ is at most
+$(\sqrt{c'b_{ij}}+\sqrt{2h})^2$. The analogous estimate with $i,j$
+interchanged uses $Z^{-1}$. With $U_t=\prod_{l\ne i,j}P'_{lt}$ we have
+\[
+ \langle w_i,(\prod_l P'_{lt})w_j\rangle
+   =\langle ZP'_{it} w_i,U_t Z^{-1}P'_{jt} w_j\rangle .
+\]
+Only $U_t$ was commuted past $Z$. Cauchy--Schwarz gives the same
+upper bound for the averaged real part. On the diagonal drop the
+other projections and use $\|R_iF'_iR_i\|\le c$ to get
+$(\sqrt{cb_{ii}}+\sqrt h)^2$. Since $c'<1$ and $h\le2$, each error
+beyond $c'b_{ij}$ is at most $6\sqrt h$. Summation and clean
+compression give $\langle v,Wv\rangle\le c'+6p^2\sqrt h$.
+
+The tail $D-D_0=(1-\tau)^M\Phi^M(D)$ has norm at most $e^{-2\lambda}$.
+In the harmonic inverse $N$ we can increase each $A_i$ to
+$D_{0,i}+(\delta+e^{-2\lambda})I$ for an upper bound, by two order
+reversals. This permits joint spectral calculus in the $D_{0,i}$.
+Where any spectral value is below $\delta$ the new harmonic inverse
+is at most $2\delta+e^{-2\lambda}$. Elsewhere
+$\prod_i E_i\ge 1-p e^{-2\lambda}$ on that spectral region, and the
+inverse is at most $2$. Hence $h\le3\delta+3P_*$. Compressing the
+separate clean ancillas, including the original measurement
+dilations, preserves the joint expectation.
+\end{proof}
+
+\subsection{Implementing the normalized continuation}\label{part:normalization}
+
+The operator argument does not by itself supply an efficient test.
+In the circuit model we need an outcome operator larger than the one
+obtained by testing the projections in order. Repeating the latter
+and conditioning on success could cost an exponential factor.
+
+Let $T$ be a power of two. A coherent index, the projection $R$ and
+the clean-supported tests give the outcome operator
+\[
+ V\xi=T^{-1/2}\sum_t\ket t P'_tR\xi,\qquad
+ V^*V=RF'R\preceq c I .
+\]
+The desired continuation has outcome $V/\sqrt c$. To approximate
+it, we first attenuate the singular values and then amplify by a
+fixed number of reflections. The agreement-count procedure in
+Section~\ref{part:filters} with grid acceptance probability $f(j/l)$
+implements the Bernstein polynomial
+\[
+  \sum_{j=0}^l f(j/l)\binom lj F^j(I-F)^{l-j}
+\]
+as an effect and hence as a specified outcome operator. In particular
+its low-count projection supplies the dilation $R$ above.
+
+Choose an odd $H\ge4/\tau$ of order $1/\tau$. For $0\le s\le1$ put
+$z=\arcsin\sqrt{\min(s/c,1)}$ and
+\[
+ g(s)=\frac1{H\sqrt c}\,
+          \frac{\operatorname{sinc}(z/H)}{\operatorname{sinc}(z)},
+ \qquad \operatorname{sinc}(z)=\frac{\sin z}z,\quad
+ \operatorname{sinc}(0)=1 .
+\]
+This function takes values in $[0,1]$ since $\operatorname{sinc}(z)
+\ge2/\pi$. It has modulus of continuity
+$O(\sqrt{|s-s'|}/(Hc))$. Indeed
+$|\sin^2 z-\sin^2 z'|\ge\sin^2|z-z'|$ on the indicated interval,
+and sinc and its reciprocal have bounded derivatives there.
+By the variance of a binomial proportion its Bernstein polynomial
+of degree $l$ approximates it within $O(l^{-1/4}/(Hc))$ uniformly.
+Grid values can be rounded to dyadics at any inverse-polynomial
+accuracy in polynomial time by bisection on $\sin^2z$ and Taylor
+evaluation, using this square-root modulus near the endpoints.
+
+Apply the rounded filter $\widehat g(V^*V)$ followed by $V$. On a
+right singular vector with singular value $t$ the success amplitude
+in the corresponding left direction is $u=t\widehat g(t^2)$.
+Apply $(H-1)/2$ amplitude amplification iterations~\cite{bhmt}. Reflect about the image
+of the entire clean input subspace after flipping the success sign.
+In the plane of the normalized good and bad components the product
+rotates by $2\arcsin u$ per iteration. Diagonalization of the
+compressed success effect makes the planes orthogonal, with zero
+amplitudes remaining zero. The new amplitude is $\sin(H\arcsin u)$.
+With exact $g$ this equals $t/\sqrt c$ for $t\le\sqrt c$.
+The odd polynomial $\sin(H\arcsin u)$ has derivative bounded by
+$H^2$ on $[-1,1]$, as follows by expressing it as a signed
+$\cos(H\arccos u)$ and using $|\sin(Hv)|\le H|\sin v|$.
+Thus any inverse-polynomial operator accuracy costs polynomial
+time. No reflection depends on an unknown input vector.
+
+To implement $D_0$, stop and accept on $S$. On $R$ continue with
+probability $1-\tau$ using the normalized outcome, rejecting on
+failure. Retain its index and never use it again. Reject after $M$
+unsuccessful stops. With exact normalization the continuation is
+$\Phi$ in the effect picture. The extra $R$ does not change $V$.
+Norm error $\xi$ in the contraction costs at most $2\xi$ per step
+by subtraction of the two factors, hence at most $2M\xi$ before
+the final power filter \eqref{eq:amp}. Telescoping the power costs
+a further factor $2K$. For every fixed $e>0$ we obtain actual circuit
+effects $\widehat E_i$ within $\lambda^{-e}$ of the clean compressions
+in Lemma~\ref{lem:walk}. All these precision choices belong to the
+proof.
+
+\subsection{Independent symbols on a panel}\label{part:moment}
+
+We need the mean of one local test when its proposed answer list is
+independent of the state. Its walk revisits indices, so the list must
+be held fixed during the walk. We first treat independent uniform
+symbols $a_t$ for fixed question and measurement families. Choose
+\begin{equation}\label{eq:panelpars}
+ \begin{aligned}
+ k&=\lambda+M(1+\ceil{\log_2(1/\tau)}),&
+ L&=\ceil{2k/\tau^2},\\
+ T&=2^{\ceil{\log_2(16(M+k)^2/\tau^2)}},&
+ \sigma&=e^{-2L\tau^2}+(k+1)16^{-k}.
+ \end{aligned}
+\end{equation}
+These values are polynomially bounded for fixed inverse-polynomial
+$\tau$.
+
+\begin{lemma}[Conditioned panel words]\label{lem:moment}
+At each site, with the notation of Lemma~\ref{lem:walk},
+\begin{equation}\label{eq:panelmean}
+             \E J^*EJ\preceq 2K M^3\tau^{-M}\sigma I .
+\end{equation}
+The right side is negligible. It suffices that the projections are
+independent across indices with mean $\alpha I$ at each index.
+\end{lemma}
+\begin{proof}
+Fix the random data at any set of at most $M$ indices. Write
+$F-\alpha I=T^{-1}\sum_t X_t$ with $X_t=P_t-\alpha I$. These are
+self-adjoint contractions. In a word of length $2k$ any unfixed
+index occurring once gives expectation zero by averaging it alone.
+The remaining words use at most $k$ distinct unfixed indices. Their
+number is at most $(k+1)T^k(M+k)^{2k}$, by first naming those indices.
+No factors were permuted. Below $\alpha+\tau$ the filter rejects
+with probability at most $e^{-2L\tau^2}$, and above it the rescaled
+moment dominates one. Thus, still conditionally,
+\[
+ \E(I-r(F))\preceq e^{-2L\tau^2} I+
+      \tau^{-2k}\E(F-\alpha I)^{2k}\preceq \sigma I.
+\]
+
+For a unit vector $u$ and a fixed word $t_1,\ldots,t_j$, $j<M$, the
+term of $\langle u,J^*\Phi^j(S)Ju\rangle$ before averaging the word is
+\[
+ c^{-j}\|S J P_{t_j}r(F)\cdots P_{t_1}r(F)u\|^2 .
+\]
+Fix the data at all indices in the word. Remove the $r(F)$ factors
+one by one from the right. The next removed factor acts on a fixed
+unfiltered prefix of norm at most one. The averaged $L^2$ cost of
+the difference is at most $\sqrt\sigma$, since
+$(I-r(F))^2\preceq I-r(F)$. The unfiltered term also costs at most
+$\sqrt\sigma$ because $J^*SJ=I-r(F)$. The squared norm is therefore
+at most $(j+1)^2\sigma$ in expectation. Sum over $j$ and use
+$c\ge\tau$ and $E\preceq2KD_0$ to obtain \eqref{eq:panelmean}.
+The choice of $k$ absorbs the entire factor $\tau^{-M}$.
+\end{proof}
+
+\subsection{A masked function on classical questions}\label{part:tree}
+
+Use the first $2\kappa$ output bits of the stream in
+Section~\ref{part:basic} as a doubling generator. Following
+Goldreich, Goldwasser and Micali~\cite{ggm}, start from a
+$\kappa$-bit seed $u$ and descend a binary tree for the $\lambda$
+successive bits of $r$, taking the indicated half of the generator
+output as the next seed. Let $f_u(r)$ be the first $\lambda$ bits at
+the leaf. Define the top function by
+\begin{equation}\label{eq:tree}
+ x=(u,z)\in\bits^{\kappa+\lambda},\qquad h_x(r)=f_u(r)\oplus z .
+\end{equation}
+For a polynomial panel of classical points independent of $u$, replace
+expansions of the visited prefixes by independent uniform child pairs
+one level at a time. Once earlier levels have been replaced, each
+distinct parent seed is fresh uniform and used only in its own
+expansion. Each step is a doubling-generator comparison. A uniform
+choice among padded, oriented steps gives the average signed gap.
+The result is a uniform string per distinct leaf. This argument uses
+only evaluations at a classical list of points.
+
+In the application the tested symbol is the first $\ell$ bits of
+$h_x(r)$ for $1\le\ell\le\lambda$. Whenever the split state given $x$
+and the exterior data is independent of the uniform question $r$,
+sample $T$ independent uniform points $r_t$ after the split. A common
+uniform index has the original question law. The collision probability
+is at most $T^2 2^{-\lambda}/2$. The receiver circuit on $r_t$ will
+use a release determined by that point and fixed exterior data. Only
+the list of tested symbols carries $x$ into the test circuit.
+
+\paragraph{The independent-input comparison.}
+Suppose now that a fresh uniform test input $x$ is independent of
+the efficiently prepared state and the other test parameters. Replace
+the leaf strings as above. Conditional on distinct points, adding a
+common independent $z$ and truncating still gives independent uniform
+symbols. By \eqref{eq:panelmean} and the circuit precision bound, the
+averaged acceptance of a designated site satisfies
+\begin{equation}\label{eq:freshlabel}
+                 \Pr[\widehat E_i\text{ accepts}]
+                 \le\lambda^{-e}+\negl(\lambda).
+\end{equation}
+Inactive positions can contribute zero. This is a comparison of
+efficient experiments averaged over their coins. The actual state at
+the root can depend strongly on its label $x$, so we cannot use
+\eqref{eq:freshlabel} on that state with that label. The first
+branch in Section~\ref{part:branching} creates exactly one place to
+use it with an independent label.
+
+\subsection{A binary affine mask with a pointwise mean bound}\label{part:mask}
+
+For Theorem~\ref{thm:multi} we use a different top predicate.
+Its Walsh coefficients give a uniform operator bound without a
+computational comparison of panel symbols.
 Fix $B=2^{\lceil\log_2\lambda\rceil}$, where $\lambda\ge2$.
 It will also be the number of possible digits at a branching step.
 In the next two lemmas $m,n$ denote local label lengths.
@@ -1112,7 +1609,7 @@ $A\le 2\eta^2+2P_*$. This proves \eqref{eq:GL} since $c\le1/2+\eta$.
 The coefficient of the square root grows only quadratically in $p$.
 \end{proof}
 
-\section{Comparing counts across sub-batches}\label{sec:count}
+\section{Comparing counts across sub-batches}\label{part:count}
 
 We now transfer the excess of one receiver from a parent to its
 children. The obstacle is local. Two different child tests can act on
@@ -1134,34 +1631,39 @@ $m$ bits and drawing independent maps conditional on $x$ as follows.
 Thus $\mu_0$ is independent of the child strings. Under $\mu_B$ all child strings
 map to the common $x$.
 
-Let $E_i(x,M)$ be local effects having mean bound $\alpha$ in $x$ \emph{for every
-fixed $M$}. Other public or private parameters of the circuits are fixed here. In
-the application they exclude the child strings. The joint state may depend
-arbitrarily on all the $y_j$, but must be fixed before the draw from $\mu_B$. Let
-$q_1,\ldots,q_B$ be nonnegative counts, $q'=\sum_j q_j$.
+Let $E_i(x,M)$ be local effects. All auxiliary parameters of the
+tests are fixed and exclude the child strings. The joint state can
+depend arbitrarily on the $y_j$, but is fixed before the draw from
+$\mu_B$. Let $q_1,\ldots,q_B$ be nonnegative counts and
+$q'=\sum_j q_j$. Write $F_{ij}=\E_{\mu_j} E_i(x,M)$.
+The two root constructions differ at $j=0$. We state the count
+inequality with an explicit initial event so we can use it even
+when the parent has no pointwise mean bound.
 
 \begin{lemma}[Count comparison]\label{lem:count}
-Assume the parent tests admit coherent control and adjoints as
-in Section~\ref{sec:tests}. Choose any fixed integer $C\ge3$, set $a=B^{-C}$,
-$L=\lceil\lambda/a^2\rceil$, $N=a^{-2}$ and $b_0=e^{-2\lambda}$. Suppose $\alpha\le
-a$. For sufficiently large $\lambda$ there are local tests $Q_{ij}(y_1,\ldots,y_j)$
-such that, for each fixed tuple of child strings,
-\begin{equation}\label{eq:count}
- \mathbb E_{\mu_B}\mathcal T_{q'+1}(E(x,M))
- \ \preceq\
- \sum_{j=1}^B \mathcal T_{q_j+1}(Q_{\cdot j})+
- p\big(Ba+u+2\sqrt u\big) I,\qquad
- u=(3B+1)a+b_0^2 .
-\end{equation}
-For every fixed prefix $y_1,\ldots,y_{j-1}$,
+Fix an integer $C\ge3$ and set
+$a=B^{-C}$, $L=\ceil{\lambda/a^2}$, $N=a^{-2}$, $b_0=e^{-2\lambda}$.
+For sufficiently large $\lambda$ there are effects $S_{i0}$ and
+$Q_{ij}(y_1,\ldots,y_j)$ such that, for every tuple of child strings,
+\begin{align}
+ S_{i0}&\preceq F_{i0}/a+2b_0 I,\label{eq:zero}\\
+ \E_{\mu_B}\mathcal T_{q'+1}(E(x,M))
+ &\preceq \mathcal T_1(S_{\cdot0})+
+   \sum_{j=1}^B\mathcal T_{q_j+1}(Q_{\cdot j})
+    +p(Ba+u+2\sqrt u) I ,\label{eq:count}
+\end{align}
+where $u=(3B+3)a+b_0^2$. For every fixed earlier prefix,
 \begin{equation}\label{eq:childmean}
- 2^{-n}\sum_{y_j}Q_{ij}\ \preceq\
- 2N\left(2^{1-\lambda}/a^2+2b_0^2+2b_0\right)I.
+ 2^{-n}\sum_{y_j}Q_{ij}\preceq\beta I,\qquad
+ \beta=2N(2^{1-\lambda}/a^2+2b_0^2+2b_0).
 \end{equation}
-Each child test costs polynomial time and $O((N+1)(L+1))$ calls, up to constant
-factors, to a parent test or its inverse. This cost is independent of the number of
-earlier children, apart
-from the polynomial cost of preparing the parameters.
+If $F_{i0}\preceq aI$ at every site, one may instead take
+$S_{i0}=0$ and $u=(3B+1)a+b_0^2$ throughout. This applies in
+particular under \eqref{eq:mean} with $\alpha\le a$ at every fixed
+$M$. Under the circuit convention of Section~\ref{part:tests}, each
+child test has polynomial cost, with $O((N+1)(L+1))$ calls to the
+parent test or its inverse, independently of the number of earlier
+children apart from preparing the parameters.
 \end{lemma}
 
 \begin{proof}
@@ -1176,8 +1678,7 @@ Fix a receiver for the moment. Let
 \[
         F_j=\mathbb E_{\mu_j} E_i(x,M).
 \]
-These effects are implementable by the samplers above. We have $F_0\preceq\alpha
-I$. For fixed earlier strings and variable $y=y_j$,
+These effects are implementable by the samplers above. For fixed earlier strings and variable $y=y_j$,
 \begin{equation}\label{eq:affine}
        2^{-n}\sum_y (F_j(y)-F_{j-1})^2\ \preceq\ 2^{-\lambda}I.
 \end{equation}
@@ -1193,18 +1694,24 @@ Dividing by $2^n$ proves \eqref{eq:affine}.
 
 \paragraph{Filters with separated cutoffs.}
 
-Let $\theta_j=3ja$, $R_j=r_{\theta_j}(F_j)$ with the binomial filter of
-Section~\ref{sec:tests}, and $S_j=I-R_j^2$ for $1\le j\le B$. Set $R_0=I$, $S_0=0$,
-$\theta_0=0$. These are contractions and $S_j$ is an efficient test. We claim, with
+For the general bound let
+$\theta_j=(3j+2)a$, $R_j=r_{\theta_j}(F_j)$ and
+$S_j=I-R_j^2$ for $0\le j\le B$. These $R_j$ are binomial
+polynomials, distinct from the dilation projection of the walk.
+Below $a$ the scalar $S_0$ is at most $2b_0$, and above $a$ it is
+at most $F_0/a$ in spectral calculus. This proves \eqref{eq:zero}.
+For the special case $F_0\preceq a I$, set $\theta_j=3ja$ instead,
+take $R_0=I$, $S_0=0$, and use the same filter definitions for
+$j\ge1$. In both cases $u=\theta_B+a+b_0^2$. We claim, with
 $R=R_{j-1}$,
 \begin{equation}\label{eq:stack}
  \mathbb E_y\, R S_j(y)R\ \preceq\
                    (2^{1-\lambda}/a^2+2b_0^2+2b_0)I.
 \end{equation}
-Let $P$ be the spectral projection of $F_{j-1}$ for eigenvalues at most
-$\theta_{j-1}+a$, and $P_y$ that of $F_j(y)$ for eigenvalues at least $\theta_j-a$.
+Let $P$ be the spectral projection of $F_{j-1}$ for the interval ending at
+$\theta_{j-1}+a$, and $P_y$ that of $F_j(y)$ for the interval starting at $\theta_j-a$.
 Then
-$\|(I-P)R\|\le b_0$ (at $j=1$, $P=I$), and $S_j(y)\preceq P_y+2b_0 I$.
+$\|(I-P)R\|\le b_0$ (in the special case $P=I$ at $j=1$), and $S_j(y)\preceq P_y+2b_0 I$.
 
 Here the spectral projections need not commute. We use
 a separated-spectrum argument as in \cite[Lemma~4]{bcg} after
@@ -1234,7 +1741,7 @@ Set $D_j=R S_j R$ and
 \begin{equation}\label{eq:increment}
           Q_{ij}=R\,[I-(I-D_j)^{2N}]\,R.
 \end{equation}
-This is an efficient effect by Section~\ref{sec:tests}. Apply the outcome operator
+This is an efficient effect by Section~\ref{part:tests}. Apply the outcome operator
 $R$ first and, upon its success, run the amplified test of $D_j$. The latter itself
 uses $R$ followed by the $S_j$ test. Since $Q_{ij}\preceq 2N R D_j R$ and $R$ is
 independent of $y_j$, \eqref{eq:stack} proves \eqref{eq:childmean}.
@@ -1261,7 +1768,7 @@ fail for general noncommuting projections.
 
 Restore the receiver index, writing $S_{\cdot j}$ for the list. Let
 $k_j=1+\sum_{l\le j}q_l$, $k_0=1$. By \eqref{eq:exclusive} and the pivotal-effect
-identity of Section~\ref{sec:tests},
+identity of Section~\ref{part:tests},
 \begin{equation}\label{eq:telescope}
  \mathcal T_{k_j}(S_{\cdot j})\preceq
     \mathcal T_{k_{j-1}}(S_{\cdot,j-1})+
@@ -1272,7 +1779,8 @@ the complement. If the total of the first two counts reaches $k_j$, then the fir
 reaches $k_{j-1}$ or the second reaches $q_j+1$. Summing the positive effects for
 these classical outcomes proves the inequality. This is a fresh comparison for each
 $j$. It does not require a joint measurement of all the $Q_{ij}$ at one receiver.
-Summing \eqref{eq:telescope} telescopes from zero.
+Summing \eqref{eq:telescope} leaves exactly
+$\mathcal T_1(S_{\cdot0})$ at the initial end, with coefficient one.
 
 \paragraph{The same keys at every receiver.}
 
@@ -1298,12 +1806,12 @@ classical parameters in superposition. No earlier child test is invoked in build
 a later child test. This proves the circuit bound.
 \end{proof}
 
-\section{The quantum block at a singleton}\label{sec:block}
+\section{The quantum block at a singleton}\label{part:block}
 
 When the sub-batch contains one ciphertext, two receivers passing
 the test would suffice. We need a bound for testing a uniform label $x$
 even if the actual block encodes an arbitrary fixed function of $x$.
-We adapt the hash and phase method of \cite{pw} to this purpose. Let the block
+We adapt the hash and phase method of \cite{realsigns} to this purpose. Let the block
 input length be $L$, the redundancy $s=\lambda$, the number of qubits $n=L+s$, and
 $d=2^n$. A uniform key $k$ consists of an $L$-bit $w$, an $s\times L$ binary Hankel
 matrix $A$ and an $n\times n$ binary Hankel matrix $D$. All anti-diagonal bits for
@@ -1356,21 +1864,21 @@ $\rho_{k,z(x)}\otimes\sigma$ for an arbitrary fixed map $z$ and
 fixed auxiliary state $\sigma$. In particular the active block's
 private coins $t$ are fresh, independent of all auxiliary registers
 and still averaged in $\rho_{k,z(x)}$. Two receivers subsequently have effects
-$E_1(k,x),E_2(k,x)$ obeying \eqref{eq:mean} for each $k$. Then their simultaneous
+$E_1(k,x),E_2(k,x)$ in commuting algebras obeying
+\eqref{eq:mean} for each $k$. Then their simultaneous
 acceptance probability is at most
 \begin{equation}\label{eq:active}
                          \sqrt{2^{-s}+2\alpha+\alpha^2}.
 \end{equation}
 \end{lemma}
 \begin{proof}
-On an input reference and the two output registers form the averaged operator $W$
-with integrand $(I+F_{k,z(x)})\otimes E_1(k,x)\otimes E_2(k,x)$. By \eqref{eq:choi}
-its expectation on the normalized
-Choi state gives the probability. In the same tensor order write
+On the finite input reference and the common output space use
 \[
- W_1=\E_{k,x}[(I+F_{k,z(x)})\otimes E_1(k,x)\otimes I],\qquad
- W_2=\E_{k,x}[(I+F_{k,z(x)})\otimes I\otimes E_2(k,x)] .
+ W=\E_{k,x}[(I+F_{k,z(x)})\otimes E_1(k,x)E_2(k,x)],\qquad
+ W_i=\E_{k,x}[(I+F_{k,z(x)})\otimes E_i(k,x)].
 \]
+By \eqref{eq:choi} and its commuting formulation the expectation of
+$W$ in the normalized channel state gives the probability.
 These marginal tests retain the shared reference. They obey $0\preceq W\preceq W_i\preceq I$ by \eqref{eq:cov}. Write $W_i=D_i+U_i$,
 where $D_i$ is the identity-reference contribution of norm at most $\alpha$.
 
@@ -1390,18 +1898,24 @@ Expanding as
 $W_1W_2=U_1U_2+D_1W_2+W_1D_2-D_1D_2$ proves the bound on its norm by the radicand
 of \eqref{eq:active}.
 
-For $0\preceq W\preceq W_i$, write $W^{1/2}=W_i^{1/2}C_i$ using the inverse on the
-support. The $C_i$ are contractions since $C_i C_i^\dagger\preceq I$. Hence
-$\|W\|\le\|W_1^{1/2}W_2^{1/2}\|\le\sqrt{\|W_1W_2\|}$. The squared middle norm is
-the spectral radius of $W_2^{1/2}W_1W_2^{1/2}$, equal to that of $W_1W_2$ by
-cyclicity of nonzero eigenvalues. This gives \eqref{eq:active}.
+For $\xi>0$, put $C_i=(W_i+\xi I)^{-1/2}W^{1/2}$.
+Since $C_i C_i^*\preceq I$, factoring $W$ as
+$C_1^*(W_1+\xi I)^{1/2}(W_2+\xi I)^{1/2}C_2$ and taking
+$\xi\downarrow0$ gives
+\[
+ \|W\|\le\|W_1^{1/2}W_2^{1/2}\|\le\sqrt{\|W_1W_2\|}.
+\]
+The squared middle norm is the spectral radius of
+$W_2^{1/2}W_1W_2^{1/2}$. The nonzero spectra of $AB$ and $BA$
+coincide by the resolvent identity. This proves \eqref{eq:active}
+without a closed-range or eigenvector assumption.
 \end{proof}
 
-\section{A classical layer of fixed label length}\label{sec:tables}
+\section{A classical layer of fixed label length}\label{part:tables}
 
 Use a bit public-key encryption scheme $P$ with quantum IND-CPA security, and
 prefix-consistent pseudorandom pads $G_t$ with a $\kappa$-bit seed and any
-polynomial output length $t$. Section~\ref{sec:basic} constructs them from one LWE
+polynomial output length $t$. Section~\ref{part:basic} constructs them from one LWE
 assumption. All uses of $P$ on strings are bitwise with independent coins. Put
 $g=1+\kappa$ and $w=1+2g$.
 
@@ -1457,7 +1971,7 @@ $X$ labels for that input bit. The new labels always have length $g$. Without
 compression the replication across rows would cause growing label lengths at
 successive levels.
 
-\subsection{Changing a layer while preserving its selected outputs}\label{sec:erased}
+\subsection{Changing a layer while preserving its selected outputs}\label{part:erased}
 
 There are two kinds of claims in this step. The identity after
 erasure is pointwise in the exterior inputs, including the chosen
@@ -1497,15 +2011,178 @@ test only \emph{after} all its branches have been restored, and will never again
 make a computational change to that layer in the same descent. This order keeps
 every IND-CPA comparison compatible with the release.
 
-\section{One public key for all tag prefixes}\label{sec:scheme}
+\subsection{A layer for a fixed Boolean circuit}\label{part:general}
+
+The row tables above realize the affine construction with the cost
+in \eqref{eq:layout}. For the simultaneous construction we need to
+evaluate the nonlinear function \eqref{eq:tree} at the top. We use
+the following version of Yao's garbled circuit method~\cite{yao}
+for all its layers. It obeys the
+same rule for changing an input while preserving selected outputs.
+
+Fix a public acyclic topology with ordinary input bits $y$, selector
+bits $r$ and gates of arity one or two. Fan-out and repeated input
+ports are allowed. Internal gates produce bits and terminals produce
+strings of prescribed lengths. The generator is given the truth
+tables privately. A constant gate may ignore its inputs. As before
+each selector position has two independently generated public keys.
+Its uniform bit and only the selected private key are retained.
+
+For each bit wire $v$, including inputs, take a uniform permutation
+$\pi_v$ of two slots and two independent uniform $\kappa$-bit seeds.
+The two $g$-bit labels are
+$Z_{v,e}=(\pi_v(e),s_{v,e})$ for $e=0,1$. Encrypt both labels of each
+selector input under their respective public keys. The ordinary
+input labels will come from the next layer. Publish a cell for each
+tuple of displayed slots $a=(a_1,\ldots,a_l)$ at a gate $G'$ of
+arity $l$ with ports $v_1,\ldots,v_l$. For
+$e_j=\pi_{v_j}^{-1}(a_j)$ the cell is
+\[
+    L_{G'}(e_1,\ldots,e_l)
+      \ \oplus\ \bigoplus_{j=1}^l
+       \operatorname{pad}(s_{v_j,e_j},G',j,a_{-j}) .
+\]
+Here $L_{G'}$ is the output wire label for the gate value, or the
+literal terminal string. The pad is a segment of the stream of the
+indicated seed of that same length. Assign disjoint segments in a
+fixed public order by gate, port and the other displayed slots.
+Even if a wire feeds both ports, the two pad positions differ.
+The active labels identify the cell and recover its output.
+
+\begin{proposition}[Changing a circuit layer]\label{prop:layer}
+Suppose an efficient experiment uses the public data and active
+ordinary input labels of a fresh layer, has no other access to its
+fresh coins, and needs only selected private keys of this layer.
+At fixed topology, changing the ordinary input and truth tables
+while preserving all terminal outputs at the actual selector costs
+at most the corresponding bit encryption and stream comparisons.
+\end{proposition}
+\begin{proof}
+First replace the unselected selector encryptions by encryptions of
+zeros. Next traverse the wires in topological order, replacing the
+stream from each inactive label by fresh independent pads. On an
+ordinary input the inactive seed was never supplied. At a selector
+input its encryption has already been removed. At an internal wire
+the producing gate's active cell contains only the active output
+label. Every other cell of that gate has an unused uniform pad from
+an earlier inactive wire and can already be sampled uniformly.
+Thus the seed at the current replacement is unnecessary elsewhere.
+This samples the view after averaging unused pads and needs no
+conditioning on distinct seeds.
+
+After these replacements every inactive cell is independent uniform.
+The active slots and seeds can be sampled independently and uniformly.
+The active cells are then determined by those labels and the terminal
+outputs. This specifies the joint law including the active ordinary
+input labels, the selected encryptions and all public cells. It gives
+an exact identity for the new input and tables. Restore streams and
+encryptions in reverse order. Only the identity after erasure is
+pointwise. The computational comparisons are averaged as in
+Section~\ref{part:erased}.
+\end{proof}
+
+\section{One public key for all tag prefixes}\label{part:scheme}
+
+\subsection{Simultaneous recovery and chosen pairs}\label{part:bothscheme}
+
+Use the gate implementation of Section~\ref{part:general}. The tag
+alphabet has size $B=2^{\ceil{\log_2\lambda}}$. Set
+\[
+ d_{\max}=\ceil{\log_2(\lambda+1)},\qquad
+ n_0=\kappa+\lambda,\qquad n_d=n_0+d\lambda,\qquad
+ g=1+\kappa .
+\]
+The block of Section~\ref{part:block} has input length $L=n_{d_{\max}}g$,
+$n=L+\lambda$ qubits and $K=L+3n-2$ key bits. These parameters depend
+only on $\lambda$. We specify two topologies.
+\begin{itemize}
+\item The top takes $n_0$ ordinary bits $x=(u,z)$ and $f_0=\lambda$
+selector bits $r$. Compute $h_x(r)$ of \eqref{eq:tree} by a uniform
+polynomial-size Boolean circuit. Its $t_0=\lambda+g$ one-bit
+terminals each have two ports. Terminal $j$ takes bit 1 of $h_x(r)$
+and bit $j$ if $j\le\lambda$, or bit 1 twice otherwise. Its truth
+table is constant in real encryption.
+\item At depth $d\ge1$ take $n_d$ ordinary inputs $y$ and
+$f_d=n_{d-1}(n_d+1)$ selector bits $M$. Compute the affine map
+$h_M(y)$ with AND and XOR gates. Each of its $n_{d-1}$ output bits
+feeds a unary terminal returning a $g$-bit string from a prescribed
+pair. The two strings agree in real encryption.
+\end{itemize}
+
+\paragraph{Key generation.}
+Generate one selector array for the top and one for each $(d,j)$
+with $1\le d\le d_{\max}$ and $j\in[B]$. For each header position
+$l\in[K]$ generate two independent bit encryption key pairs and an
+independent fair selector $e_l$. All arrays are independent. Publish
+the public keys and retain the selectors and just their selected
+private keys. No tag prefix is part of a key index.
+
+\paragraph{Encryption.}
+Write the plaintext as $b=b^{\rm pre}\Vert b^{\rm tail}$ with
+$\ell=\min(m,\lambda)$ prefix bits. Choose a uniform slot $j_*$ and
+an independent uniform seed $s_*\in\bits^\kappa$. Form the payloads
+and token
+\begin{equation}\label{eq:payloads}
+ \begin{aligned}
+ C_{j_*}&=b^{\rm tail}\oplus G_{m-\ell}(s_*),&
+ C_{1-j_*}&\leftarrow U_{m-\ell},\\
+ U&=b^{\rm pre}\Vert 0^{\lambda-\ell}\Vert j_*\Vert s_* .
+ \end{aligned}
+\end{equation}
+Send $\ell$ in a $d_{\max}$-bit field, the two payloads and a fresh
+uniform public tag of $d_{\max}$ digits in $[B]$. Generate the top
+layer with constant terminals $U$. Include its public data and take
+the list of ordinary input labels for $0^{n_0}$. At each successive
+depth use the array at the current digit, setting the terminal pairs
+to two copies of the respective preceding labels. Include its public
+data and take the new list for $0^{n_d}$. For a fresh uniform
+$K$-bit block key $k$, include encryptions of $k_l$ under both public
+keys at each header position and a block encrypting the last
+concatenated list under $k$. Every invocation uses new coins, including
+the tag, gate labels, encryption tapes and private block suffix.
+
+\paragraph{Decryption.}
+Decrypt the selected header entries, invert the block, and open the
+layers in reverse tag order with the selected label decryptions.
+Each active terminal returns the preceding label independently of
+the selector. The top returns $U$, which gives the prefix and opens
+the designated tail. The fixed field and the two equal payload lengths
+specify the parsing, including empty tails. Correctness is exact for
+all sufficiently large $\lambda$ without any rank requirement.
+
+\paragraph{Cost.}
+Let $\mathcal C_d$ be the sum over gates at depth $d$ of $2^{\rm arity}$ times
+the cell length, $g$ for internal gates and the literal length at
+terminals. Write $J=K+\lambda+B\sum_{d=1}^{d_{\max}} f_d$. With the
+bit encryption lengths of Section~\ref{part:basic}, the layout is
+\begin{equation}\label{eq:jointlayout}
+ \begin{aligned}
+ |\pk|&=2Jp_0,\qquad |\sk|=J(1+s_0),\\
+ |\ct|&=2(m-\ell)+H(\lambda),\\
+ H(\lambda)&=d_{\max}(1+\log_2 B)+2Kc_0+n
+       +\sum_{d=0}^{d_{\max}}(\mathcal C_d+2 f_d g c_0).
+ \end{aligned}
+\end{equation}
+Only $n$ qubits are transmitted. In particular $\mathcal C_0$ includes the
+entire tree evaluation circuit along the chosen path of bits $r$.
+All costs other than the payloads are polynomial in $\lambda$ alone.
+For $m\ge H(\lambda)$ the rate is at least $1/3$. No constant rate
+for a one-bit message at growing $\lambda$ is asserted.
+
+\subsection{The affine implementation for the decision game}\label{part:affscheme}
+
+Theorem~\ref{thm:multi} uses the compressed rows of
+Section~\ref{part:tables} at every layer and a single affine predicate
+at the top. We now reset the layer parameters and write $H_{\rm aff}$
+for this different overhead.
 
 Let $\lambda\ge2$, $B=2^{\lceil\log_2\lambda\rceil}$, $n_{-1}=1$ and
 $n_d=(d+1)\lambda$ for $0\le d\le\lambda$. Layer $d$ has $n_{d-1}$ rows and $n_d$
 input bits. Its number of matrix entries is $f_d=n_{d-1}(n_d+1)$. Use the block of
-Section~\ref{sec:block} with $L=n_\lambda g$, $s=\lambda$, $n=L+s$, $K=L+3n-2$.
+Section~\ref{part:block} with $L=n_\lambda g$, $s=\lambda$, $n=L+s$, $K=L+3n-2$.
 
 \paragraph{Key generation.} At layer 0 generate one selector array as in
-Section~\ref{sec:tables}. At each layer $1\le d\le\lambda$ generate $B$ such arrays
+Section~\ref{part:tables}. At each layer $1\le d\le\lambda$ generate $B$ such arrays
 indexed by the digit $j\in[B]$. All selectors are independent uniform bits.
 Independently, for each $l\in[K]$ generate two more bit-PKE key pairs and a uniform
 selector $e_l$. Publish all public keys in a fixed order. Keep all selectors and
@@ -1522,7 +2199,7 @@ Start with the one-label vector $V_{-1}=((a,s_*))$. At $d=0,\ldots,\lambda$ do t
 
 \begin{itemize}
 \item Use the top array at 0 and the array indexed by $j_d$ at positive depth.
-\item Generate the layer of Section~\ref{sec:tables} with
+\item Generate the layer of Section~\ref{part:tables} with
 $h_{t,0}=h_{t,1}=V_{d-1,t}$ in each output row. Include its public data. Set
 $V_d=(Z_{t,0})_{t\in[n_d]}$ from this layer.
 \end{itemize}
@@ -1539,23 +2216,23 @@ every step. Finally use the slot and seed to unmask the message. The constructio
 uses no rank assumption for correctness. Rank conditions appear only in the proof.
 
 \paragraph{Lengths.} With the public, private and ciphertext bit lengths
-$p_0,s_0,c_0$ of Section~\ref{sec:basic}, set $J=K+f_0+B\sum_{d=1}^\lambda f_d$. The fixed
+$p_0,s_0,c_0$ of Section~\ref{part:basic}, set $J=K+f_0+B\sum_{d=1}^\lambda f_d$. The fixed
 layout gives
 \begin{equation}\label{eq:layout}
  \begin{aligned}
  |\pk|&=2Jp_0,\qquad |\sk|=J(1+s_0),\\
- H(\lambda)&=\lambda\log_2B+2Kc_0+n\\
+ H_{\rm aff}(\lambda)&=\lambda\log_2B+2Kc_0+n\\
  &\quad+\sum_{d=0}^\lambda
       \left[f_d(4g+2wc_0)+n_{d-1} w+2n_d n_{d-1} w\right],\\
- |\ct|&=2m+H(\lambda).
+ |\ct|&=2m+H_{\rm aff}(\lambda).
  \end{aligned}
 \end{equation}
 The summands count the four table entries and two $Y$ encryptions per position, the
 public constant-column labels and the two compressed slots per input bit. Only $n$
-qubits are sent. The payload boundary follows from the length. For $m\ge H$ the
+qubits are sent. The payload boundary follows from the length. For $m\ge H_{\rm aff}$ the
 rate is at least $1/3$. The algorithms run in polynomial time in their input
 lengths. A union bound suffices for correctness with a negligible-error bit PKE,
-and Section~\ref{sec:basic} gives a bounded-error sampler with deterministic
+and Section~\ref{part:basic} gives a bounded-error sampler with deterministic
 decryption correctness at sufficiently large parameters.
 
 To see how these lengths grow, write $F_+=\sum_{d=1}^\lambda f_d$.
@@ -1563,27 +2240,98 @@ Direct summation yields
 \[
  F_+=\lambda^3(\lambda+1)(\lambda+2)/3+\lambda^2(\lambda+1)/2.
 \]
-With the seed length of Section~\ref{sec:basic},
+With the seed length of Section~\ref{part:basic},
 $g=\Theta(\lambda^2\log^2\lambda)$. Consequently $J=\Theta(\lambda^6)$,
 $n=\Theta(\lambda^4\log^2\lambda)$ and
-$H(\lambda)=\Theta(\lambda^8\log^3\lambda)$. The term
+$H_{\rm aff}(\lambda)=\Theta(\lambda^8\log^3\lambda)$. The term
 $2wc_0F_+$ already has this last order. In particular the exact overhead is polynomially bounded.
 
-\section{The reduction with a single released key}\label{sec:paths}
+\section{The reduction with a single released key}\label{part:paths}
 
 All cryptographic comparisons below are comparisons of acceptance probabilities. A
 reduction can prepare the instance, run the message chooser and splitter once, and
-evaluate local circuits and the indicated classical event. It knows the bit or test
+evaluate local circuits and the indicated classical event. It knows the symbol or test
 label in the comparison. The tests may be different from the players' real
 measurements. They are used by a distinguisher bounding a probability, and are
 never issued to the adversary as additional keys. An operator bound in an ideal
 ensemble may condition on secret data that an efficient comparison did not have. We
 specify separately which data each efficient comparison needs.
 
-\subsection{Forming the root}\label{sec:root}
+\subsection{The common symbol in the two games}\label{part:bothroot}
+
+Consider first the scheme of Section~\ref{part:bothscheme}. In either
+experiment we will choose a prediction length $\ell$ and a uniform
+symbol $b'\in\bits^\ell$. In the decision game this length is always
+one, even if the rows have very different plaintext lengths.
+
+\paragraph{Common recovery.}
+For an upper bound require only correct prefix answers. Here
+$\ell=\min(m,\lambda)$ and $b'=b^{\rm pre}$. Sample the common
+uniform tail and all payloads, slots and seeds first. Conditional on
+these choices $b'$ is uniform and independent of the rest. This
+independence is the reason for placing the prefix inside the token.
+
+\paragraph{Chosen pairs.}
+In each row replace the filler by the other candidate tail masked
+under an independent seed. The comparison uses that seed only for
+the filler. It generates the true token, knows the decision bit and
+can include the release in the win test. As in
+Proposition~\ref{lem:slots}, one can now draw an independent
+permutation of the two slots in each row and independent seeds for
+the two candidates. Construct both payloads and both candidate tokens
+$U_{i,0},U_{i,1}$ according to \eqref{eq:payloads} before drawing the
+column bit $b'$. Each token contains its own padded prefix, slot and
+seed. This gives exactly the changed law even when seeds coincide.
+Set $\ell=1$ for prediction.
+
+\paragraph{Program the terminals.}
+Let $r$ be the original top selector. Draw $u$ uniformly. Choose the
+first $\ell$ bits of $z$ as $b'\oplus f_u(r)_{[\ell]}$ and the
+remaining bits independently uniformly. Change the active ordinary
+inputs of every top layer from zero to the common $x=(u,z)$.
+In recovery let terminals $1$ through $\ell$ return their second port,
+leaving all other terminals constant. For chosen pairs let each
+terminal in row $i$ return the corresponding bit of $U_{i,v}$ on
+first port $v$. The selected outputs remain identical at $r$.
+Proposition~\ref{prop:layer} applies because only selected private
+keys are needed and the suffix uses only the active list.
+
+The new law can equivalently be generated with independent uniform
+$x,r$ and $b'=h_x(r)_{[\ell]}$. Indeed for fixed $u,r$ the assignment
+of the first $\ell$ bits of $z$ is a permutation of the uniform
+symbol. All top tables, encrypted selector labels and both alternatives
+for each ordinary wire can now be generated independently of $x,r$.
+Only selection of the list passed to the suffix uses $x$. Given $x$
+and the other fixed preparations, the split state is independent of
+$r$.
+
+\paragraph{From unanimous prediction to a root event.}
+Sample the panel of Section~\ref{part:tree}. On $r_t$ all receivers
+assemble the same release by taking the top private keys selected
+by $r_t$ and the actual selected keys at later layers and the header.
+Test the correct symbol $h_x(r_t)_{[\ell]}$. The ordinary joint
+win event, or the prefix event in recovery, sufficed through the
+last top change. Both top branches are available to the reduction
+from here on.
+
+For fixed $\tau=B^{-b_1}$ with integer $b_1>0$, let $P_*$ now denote
+the averaged probability that all exact tests of
+Lemma~\ref{lem:walk} pass. Conditional on the initial data we have
+$c'-2^{-\ell}\le5\tau$. Averaging \eqref{eq:panelwalk} and applying
+Cauchy--Schwarz, for $p\le p_{\max}$ we obtain
+\begin{equation}\label{eq:fromroot}
+ \Pr[\text{win}]\le\E[2^{-\ell}]+5\tau+
+       6p_{\max}^2\sqrt{3\tau^2+3P_*}+\negl(\lambda).
+\end{equation}
+For the recursion use the circuits of Section~\ref{part:normalization}
+to accuracy $\lambda^{-e}$. The pivotal-effect identity changes the
+all-pass probability by at most $p_{\max}\lambda^{-e}$. We vary $e$
+in the proof while keeping the exact $P_*$ fixed.
+
+\subsection{The affine decision root}\label{part:root}
 
 The token scheme takes $V_{-1}$ as input and omits the two payloads
-in Section~\ref{sec:scheme}. Apply Proposition~\ref{lem:slots} with
+in Section~\ref{part:affscheme}. Apply Proposition~\ref{lem:slots} with
 no public stream matrix. We analyze the resulting token strategy.
 For ciphertext $i$ in \eqref{eq:slots} abbreviate $\pi_i$ by $\pi$
 and $z_{i,v}$ by $s_v$. The two possible handles are
@@ -1593,7 +2341,7 @@ Write $r$ for the top selector row. Except with probability $2^{-n_0}$ its linea
 part is nonzero. In this case draw one common uniform $x$ subject to
 $r\cdot(x,1)=b$. In each top layer change the equal alternatives $h_b,h_b$ to
 $h_0,h_1$ and the active input $0^{n_0}$ to $x$. The evaluated output remains
-$h_b$. This is exactly the change of Section~\ref{sec:tables}. Its efficient
+$h_b$. This is exactly the change of Section~\ref{part:tables}. Its efficient
 comparisons need only the actual selected top private keys. In particular the other
 payload was made meaningful \emph{before} introducing its handle into the tables.
 
@@ -1616,13 +2364,15 @@ header.
 
 We will show that the probability $P_*$ of all $p$ root tests passing is negligible
 for every fixed $k$ in $\eta=B^{-k}$. The proof works for any efficient root tests
-satisfying the mean bound of Section~\ref{sec:tests} with negligible $\alpha$ and
+satisfying the mean bound of Section~\ref{part:tests} with negligible $\alpha$ and
 the data restrictions just stated.
 
-\subsection{The path invariant}\label{sec:invariant}
+\subsection{The path invariant}\label{part:invariant}
 
-At depth $d$ after layer $d$ has been changed, a node is a specified prefix of $d$
-digits. Its active set $I$ contains the indices matching that prefix. At the root
+Both roots now have the same label interface. Let $d_{\max}$
+denote the height, $\ceil{\log_2(\lambda+1)}$ for the simultaneous
+scheme and $\lambda$ for the affine scheme. At depth $d$ after
+layer $d$ has been changed, a node is a specified prefix of $d$ digits. Its active set $I$ contains the indices matching that prefix. At the root
 this is the whole batch. Put $t=|I|$. The event requires at least $t+1$ passes among the
 \emph{original $p$} receivers. The following describes a family of experiments, one
 for each path. It is not a sequence of physical measurements on the same state.
@@ -1639,8 +2389,11 @@ of $x$.
 ciphertext. Public keys and encryption of \emph{both} branches are generated
 independently of these remaining selectors. The split state, conditional on $x$ and
 the other data, is independent of these selectors.
-\item Local tests take $x$ as an input and obey \eqref{eq:mean} with negligible
-bound for every fixed choice of their other parameters. They can use full key pairs
+\item Local tests take $x$ as an input. At positive depth they obey
+\eqref{eq:mean} with $\alpha=\beta$ of \eqref{eq:childmean} for every
+fixed choice of other parameters. The affine root has the bound of
+Lemma~\ref{lem:mask}. At the simultaneous root no pointwise mean
+bound is assumed. They can use full key pairs
 at already processed layers and fixed sibling strings from ancestor steps. For
 deeper layers and the header they use only the actual selectors and selected
 private keys. In particular they can be run on alternative supplied values of these
@@ -1650,15 +2403,17 @@ family, apart from its explicit label input, does not require the node's true $x
 
 The classical layer generators in a real suffix may be viewed as
 functions of the selected labels and independent tapes. The quantum
-block's private suffix (denoted by $t$ in Section~\ref{sec:block},
+block's private suffix (denoted by $t$ in Section~\ref{part:block},
 separately from the node size) stays averaged in its density matrix. The tests
 operate on the receivers' input spaces, which can include any transcripts passed to
 them by the splitter. We never condition on a splitter output that depends on the
-hidden string. The description holds at depth zero by Section~\ref{sec:root}.
+hidden string. The description holds at depth zero by
+Sections~\ref{part:bothroot} and~\ref{part:root}.
 
-\subsection{A branching step}\label{sec:branching}
+\subsection{A branching step}\label{part:branching}
 
-Let $t\ge2$ and $d<\lambda$. Partition $I$ into $I_j$ by digit $d+1$, writing
+Branch when $t\ge2$ and $d<d_{\max}$. For the simultaneous
+scheme also branch at the root when $t=1$. Partition $I$ into $I_j$ by digit $d+1$, writing
 $q_j=|I_j|$. Let $M_j$ be the corresponding selector matrix in layer $d+1$,
 $m=n_d$, $n=n_{d+1}=m+\lambda$. Each linear part fails to have full row rank with
 probability at most $(2^m-1)2^{-n}<2^{-\lambda}$. This follows by testing all
@@ -1667,14 +2422,15 @@ in $h_{M_j}^{-1}(x)$, including for empty groups.
 
 For each $i\in I_j$ change layer $d+1$ from equal alternatives $Z_{i,l,x_l}$ in row
 $l$ to the pair $(Z_{i,l,0},Z_{i,l,1})$, and from input zero to $y_j$. The selected
-outputs agree. Section~\ref{sec:tables} applies because the parent test uses only
+outputs agree. Proposition~\ref{prop:layer} or the row change in
+Section~\ref{part:erased} applies because the parent test uses only
 the selected private keys of this layer. Other ciphertexts, including those outside
 $I$ with the same current digit, need no change. Encryption at any unselected
 public key can be carried out publicly. Bad ranks can be handled by a common abort
 in the comparisons.
 
 In the new order draw independent uniform $y_1,\ldots,y_B$, then draw $(x,M)$ by
-$\mu_B$ of Section~\ref{sec:count}. Indeed, for fixed full-rank $A_j$, drawing
+$\mu_B$ of Section~\ref{part:count}. Indeed, for fixed full-rank $A_j$, drawing
 $y_j$ uniformly and setting $c_j=x+A_jy_j$ gives a uniform offset and a uniform
 preimage conditional on it. For each compatible offset and preimage the two masses
 given
@@ -1686,14 +2442,16 @@ unrestricted law before using
 
 \begin{enumerate}
 \item The split state can now be generated given the $y_j$ \emph{without} the draw
-from $\mu_B$. All table alternatives and every encrypted $Y$ branch have been
+from $\mu_B$. All alternatives and both branches of each selector encryption have been
 restored, and all remaining real suffixes use only the chosen new labels. The
 previous $x$ has disappeared from the state preparation. All underlying public and
 private key pairs are independent of the draw.
 \item With those key pairs fixed, the parent tests are $E_i(x,M)$ of
 Lemma~\ref{lem:count}. They select the appropriate private keys from $M$
-internally. Their mean bound holds at every fixed $M$, since this is one fixed
-choice of the still-real release input in the parent tests.
+internally. At positive depth and at the affine root the mean bound
+holds at every fixed $M$, one fixed choice of the still-real release.
+At the simultaneous root we use the general initial event of
+\eqref{eq:count}.
 \end{enumerate}
 
 Apply \eqref{eq:count} pointwise at fixed child strings and then average. In
@@ -1705,7 +2463,7 @@ circuit can sample the two prescribed laws $\mu_{j-1},\mu_j$ with its explicit
 input $y_j$, using no actual parent string or actual matrix from the removed draw.
 Equation \eqref{eq:childmean} holds for every fixed value of its other parameters.
 It has only selected keys below this level. These are exactly the conditions of
-Section~\ref{sec:invariant} for the child.
+Section~\ref{part:invariant} for the child.
 
 In particular there is no simultaneous assignment of different $M$'s to separate
 real receivers. The left side of \eqref{eq:count} uses \emph{one common draw}. The
@@ -1713,13 +2471,40 @@ right side consists of new local tests in separate probability bounds. Their use
 coherent averages is justified by the operator inequality and the availability of
 all keys of the finished layer in subsequent reductions.
 
-\subsection{Empty nodes and singletons}\label{sec:leaf}
+\paragraph{The zeroth event.}
+In the affine construction the special case of Lemma~\ref{lem:count}
+applies throughout for sufficiently large $\lambda$. In the
+simultaneous construction use the general form at every branch.
+At positive depth \eqref{eq:zero} and the pointwise child mean give
+a union bound $p(\beta/a+2b_0)$ for the initial event.
 
+At the simultaneous root first bound $\mathcal T_1(S_{\cdot0})$
+by the sum of the individual $S_{i0}$ and apply \eqref{eq:zero}.
+Each score of $F_{i0}$ can now be computed by generating the
+post-change state from the children and drawing a fresh label $x$
+and free maps by $\mu_0$ independently. The test receives this $x$
+only through the panel answers. The entire state and the free maps
+can be generated without the tree seed. Equation~\eqref{eq:freshlabel}
+therefore applies. Including the collision estimate and padding to
+$p_{\max}$ sites gives the averaged cost
+\begin{equation}\label{eq:rootzero}
+         p_{\max}(\lambda^{-e}/a+2b_0)+\negl(\lambda).
+\end{equation}
+The signed tree comparison chooses a padded site uniformly. For a
+fixed $C$ the polynomial factor $1/a$ preserves negligibility.
+At no point is pseudorandomness asserted relative to a state prepared
+from the tested seed. With $q=1$, going directly to the singleton
+would have required the missing pointwise bound.
+
+\subsection{Empty nodes and singletons}\label{part:leaf}
+
+Use the appropriate mean bound $\alpha$ at the node. The
+simultaneous root cannot be a terminal node.
 For an empty node the state is independent of the label. By \eqref{eq:mean} and the
 union bound the chance of at least one hit is at most $p\alpha$.
 
 For a singleton with label $x$, finish every remaining real layer on its one active
-ciphertext by the same change as in Section~\ref{sec:branching}, with \emph{no more
+ciphertext by the same change as in Section~\ref{part:branching}, with \emph{no more
 test transformations}. For clarity, keep the original node test and its input $x$.
 At each deeper level take just the matrix indicated by the active tag and choose a
 uniform preimage of the previous string. The lookup pairs are those of the
@@ -1731,7 +2516,8 @@ encryptions can be generated independently of $x$. The sole $x$-dependent block
 input is a fixed map $z(x)$ obtained by following the preimages and selecting the
 last labels. All other ciphertexts are auxiliary data independent of $x$. The local
 quantum tests have not acquired any new dependency on $x$ apart from their label
-parameter. With at most $\lambda$ matrices the rank error is negligible. These
+parameter. There are at most $d_{\max}$ matrices, for rank error at most
+$2d_{\max}2^{-\lambda}$. These
 steps use polynomially many ordinary comparisons at unchanged test cost.
 
 Finally, for that ciphertext alone change the unselected plaintext at each header
@@ -1765,23 +2551,25 @@ bound and restoring the original node experiment gives
 \begin{equation}\label{eq:leaf}
  \Pr[I_v=1, A_v]\le
  \E\!\left[I_v\binom{p}{2}\right]\sqrt{2^{-\lambda}+2\alpha+\alpha^2}
- +2\lambda 2^{-\lambda}+d_v .
+ +2d_{\max} 2^{-\lambda}+d_v .
 \end{equation}
 Here $d_v$ sums the signed changes (before minus after) for the
 computational steps with $I_v$ inside each acceptance test. We sum
-these terms by type in Section~\ref{sec:quantifiers} before taking
+these terms by type in Section~\ref{part:quantifiers} before taking
 absolute values. No computational loss is divided by the probability
 of reaching $v$. Only one header opens to a newly specified block key.
 
-\subsection{Direct sampler for a path}\label{sec:direct}
+\subsection{Direct sampler for a path}\label{part:direct}
 
 One can generate the experiment at a specified prefix $v=(v_1,\ldots,v_d)$
 directly. This makes explicit which data survive the successive changes of sampling
 order.
 
 \begin{enumerate}
-\item Generate the keys and prechallenge history, tags and both meaningful
-payloads. Generate every top table with both handle alternatives. At each depth
+\item Generate the keys and prechallenge history, tags and the payloads as in
+Section~\ref{part:bothroot} or~\ref{part:root}. In recovery draw the
+common tail and the independent fillers. Generate every programmed
+top table, including the token alternatives in the decision game. At each depth
 $r=1,\ldots,d$ independently sample a uniform $n_r$-bit string $y^r_j$ for each
 off-path digit $j\ne v_r$. Sample the one current uniform $n_d$-bit label $x$.
 \item A ciphertext first differing from $v$ at depth $r\le d$ uses the changed
@@ -1791,7 +2579,8 @@ indexed by $y^r_{j_r}$, where $j_r$ is that ciphertext's digit, and run the
 remaining suffix honestly. A ciphertext matching all of $v$ uses changed layers
 through $d$ and selects the labels for $x$ there. At $d=0$ all ciphertexts take
 this latter case. Make all headers and blocks honestly.
-\item On the split state, take the test of Section~\ref{sec:mask} and apply
+\item Use an independent panel for the simultaneous root. On the split
+state, take the corresponding root test and apply
 transformation \eqref{eq:increment} successively for digits $v_1,\ldots,v_d$. At
 step $r$ the lower-index sibling strings $y^r_j$ for $j<v_r$ are fixed parameters.
 The on-path label is the input of this step. The parent label and the needed maps
@@ -1799,7 +2588,7 @@ are generated inside the two averages. At the last step use $x$. Accept when the
 count reaches $1+|I|$.
 \end{enumerate}
 
-At depth zero this is the test experiment of Section~\ref{sec:root}. Extending a
+At depth zero this gives the chosen root experiment. Extending a
 prefix by one digit replaces only the still-active selections in step 2 by one more
 changed layer. The newly sampled sibling strings and the new outside label are
 exactly the independent $y_1,\ldots,y_B$ on the right of \eqref{eq:count}. Step 3
@@ -1834,52 +2623,60 @@ Singleton suffix and header & Unchanged node test with selected suffix and heade
 The extra keys in this table belong to the reduction. Every receiver
 in the real experiment receives only the same original $\sk$.
 
-\section{Negligibility and uniform running time}\label{sec:quantifiers}
+\section{Negligibility and uniform running time}\label{part:quantifiers}
 
-\begin{proof}[Conclusion of the proof of Theorem~\ref{thm:multi}]
-Fix a strategy and a positive integer $k$ in $\eta=B^{-k}$.
-Take a positive integer $c$ such that $p\le\lambda^c$
-eventually, for all its transcripts. Fix any desired positive integer $h$. We will
-bound the \emph{same} root test probability $P_*$ by $o(\lambda^{-h})$ for this
-$h$. Choose in the proof alone
+\begin{proof}[Conclusion of the proofs of Theorems~\ref{thm:joint} and~\ref{thm:multi}]
+Fix the strategy. Fix the exponent in $\tau=B^{-b_1}$ for the
+simultaneous root, or that in $\eta=B^{-k}$ for the affine root.
+Keep the corresponding exact root probability $P_*$ fixed.
+Choose an integer $c>0$ with $p\le p_{\max}=\lambda^c$ on every
+transcript eventually. Here $c$ is an exponent, independent of the
+normalization in \eqref{eq:continuation}. For any positive integer $h$
+choose the proof parameters
 \[
-          D=2c+h+4,\qquad C=4(D+c+h+5)
+ D=2c+h+4,\qquad C=4(D+c+h+5),\qquad e=2C+2c+2h+10 .
 \]
-with $D$ an integer. For sufficiently large $\lambda$, $D\le\lambda$. The
+Eventually $D\le d_{\max}$ in either construction. The
 probability of any collision among tag prefixes of length $D$ is at most
 $\lambda^{2c}/(2B^D)$, even conditional on the message choices, by fresh
 independent tags. We may multiply all root and descendant events by the indicator
 of no such collision, charging the complementary probability \emph{once}. The
-indicator depends only on tags and the batch size. Stop at empty nodes and
-singletons. On this event every path stops by depth $D$.
+indicator depends only on tags and the batch size. Stop at empty
+nodes and singletons, except for the mandatory first branch of the
+simultaneous scheme. Every reached path then stops by depth $D$.
 
-Here is a single bound for the recursion. Write $p_{\max}=\lambda^c$, $U_D=\sum_{d=0}^D B^d$ and take
+Let $U_D=\sum_{d=0}^D B^d$. In the simultaneous scheme put
+$\alpha_\star=\beta$ and
 \[
- \alpha_\star=\max\left\{2\lceil\lambda/\eta^2\rceil\,2^{-n_0},
-       2a^{-2}(2^{1-\lambda}/a^2+2b_0^2+2b_0)\right\},
+  R_* = p_{\max}\lambda^{-e}(1+1/a),\qquad
+  Z_* = \beta/a+2b_0 .
 \]
-where $a,b_0,u$ have the values in Lemma~\ref{lem:count}. For fixed $C,\eta(\cdot)$
-this is negligible, so $\alpha_\star\le a$ eventually. Write $\Gamma_P,\Gamma_G$
-for the sums of oriented adjacent acceptance gaps in the two types of computational
-comparisons below the root test. With the statistical losses on bad ranks separated
-out, the bound is
+Here $R_*$ covers both approximations at the root and $Z_*$ bounds
+the other initial-event terms per site, including the $2b_0$ in
+\eqref{eq:rootzero}. For the affine scheme put $R_*=Z_*=0$ and
+$\alpha_\star=\max\{2\ceil{\lambda/\eta^2}2^{-n_0},\beta\}$.
+Use $u$ from the corresponding case of Lemma~\ref{lem:count}.
+For fixed exponents $\alpha_\star$ is negligible and eventually
+at most $a$. Denote by $\Gamma_P,\Gamma_G$ the sums of signed
+bit encryption and stream gaps below the root test. The independent
+panel comparison of \eqref{eq:rootzero} is included separately in
+the negligible term. The recursion gives
 \begin{equation}\label{eq:sum}
 \begin{aligned}
- P_* \le {}&\frac{p_{\max}^2}{2B^D}+|\Gamma_P|+|\Gamma_G|\\
- &+U_D\left[p_{\max}(Ba+u+2\sqrt{u})+p_{\max}\alpha_\star\right]\\
+ P_* \le {}&R_*+\frac{p_{\max}^2}{2B^D}
+              +|\Gamma_P|+|\Gamma_G|+\negl(\lambda)\\
+ &+U_D p_{\max}(Ba+u+2\sqrt{u}+\alpha_\star+Z_*)\\
  &+U_D\left[\binom{p_{\max}}{2}\sqrt{2^{-\lambda}+2\alpha_\star+\alpha_\star^2}
- +(2B+2\lambda)2^{-\lambda}\right].
+ +(2B+2d_{\max})2^{-\lambda}\right].
 \end{aligned}
 \end{equation}
-Indeed, at each potential prefix split its reach indicator by whether the active
-count is zero, one or larger. Use the empty-node bound, \eqref{eq:leaf} or the
-branching comparison on the respective parts. The sum of child terms in the last
-case is exactly the sum of next-depth events with their reach indicators, by
-Section~\ref{sec:direct}. The parent contributes no other child terms. This proves
-\eqref{eq:sum} by summing across depths. We bound statistical errors
-by their suprema times the number of potential nodes and retain the
-two signed computational sums. In particular no path selection is
-based on a measurement outcome.
+At each reachable prefix use the appropriate terminal or branching
+bound with its reach indicator. The sum of child terms is exactly
+the sum of next-depth events with their indicators by
+Section~\ref{part:direct}. This proves \eqref{eq:sum} by summing over
+depths, bounding statistical errors by their suprema times the
+number of potential nodes. No path selection depends on a measurement
+outcome.
 
 There are $U_D=O(B^D)$ potential nodes. The branching errors of \eqref{eq:count}
 cost in total at most
@@ -1889,7 +2686,8 @@ cost in total at most
        =o(\lambda^{-h}).
 \]
 Indeed the largest power exponent from the square root is
-$D+c+(1-C)/2=-D-c-2h-19/2<-h$. The statistical leaf contributions
+$D+c+(1-C)/2=-D-c-2h-19/2<-h$. Also $R_*=O(\lambda^{c+C-e})=o(\lambda^{-h})$ and
+$2c-D<-h$. The statistical leaf contributions
 and rank errors remain negligible after summation.
 Inequality \eqref{eq:telescope} has coefficient one on the preceding threshold
 probability. The proof does not incur a product of amplifications in the
@@ -1899,14 +2697,16 @@ exponents can require very large $\lambda$ even for $\alpha_\star\le a$.
 For clarity, there are two separate efficiency issues.
 
 \begin{itemize}
-\item \emph{Circuit size.} For fixed $\eta$ as an inverse-polynomial function, the
-root tests are polynomial size. Each \emph{branching} level composes a
+\item \emph{Circuit size.} With the exponents fixed, the root circuit has polynomial
+size by Section~\ref{part:normalization} or Lemma~\ref{lem:mask}.
+A symbol is tested by string equality using its $\ell$ bits.
+There is no table of $2^\ell$ possibilities. Each \emph{branching} level composes a
 polynomial-size sampler and a polynomial number of invocations of the preceding
 circuit with clean scratch. This multiplies circuit size by at most a fixed
 polynomial, at most $D$ times. At a singleton the remaining up to $\lambda$ layer
 changes only generate classical data and run a single unchanged test family. The
-computation remains QPT. Neither an exact spectral projection nor the infinite
-series of Section~\ref{sec:mask} is executed.
+computation remains QPT. It does not compute an exact spectral projection,
+an operator inverse or an infinite series.
 \item \emph{Uniform reductions and adaptive counts.} All computational errors refer
 to unconditioned event probabilities, with indicators for reaching a node, rank
 checks as needed, and zero for nonexistent positions. A node's reachability is
@@ -1922,8 +2722,11 @@ node reached by earlier changes. If the designated position is absent or inactiv
 output a fixed bit. Otherwise generate all other encryptions publicly and run the
 event test using the selected private keys and available completed-layer keys. The
 two challenge plaintexts are known to the reduction. This also works for the last
-header. For pad comparisons the designated unused seed occurs only in its one slot.
-Use a prefix of a pad of the maximum required polynomial length. The two
+header. For pad comparisons the designated stream is the only remaining
+use of its seed by Section~\ref{part:erased} or
+Proposition~\ref{prop:layer}. Supply all required segments from one
+stream of the maximum polynomial length. The separate tree transition
+is used only with the independent input of \eqref{eq:rootzero}. The two
 orientations of an adjacent comparison can be handled by complementing the output.
 \end{itemize}
 
@@ -1933,15 +2736,22 @@ the resulting signed gap is $T^{-1}\sum_s d_s$. This controls $|\sum_s d_s|$ wit
 advice. No bound on $\sum_s|d_s|$ is inferred or needed. One may pad to powers of
 two. For a fixed path, its ancestor samplers and test descriptions can be
 constructed from scratch in order, drawing sibling strings and key pairs as in
-Section~\ref{sec:paths}. There is no need to run, or condition on, tests at
+Section~\ref{part:paths}. There is no need to run, or condition on, tests at
 ancestors. These observations apply equally when the initial strategy retains a
 quantum state.
 
-Consequently for every $h$ the root probability is $o(\lambda^{-h})$ plus a
-negligible function for the fixed choices of constants. Hence it is negligible.
-These analysis parameters never change the real setup or the root experiment.
+Thus $P_*$ is negligible, since $h$ was arbitrary and $P_*$
+was fixed. For Theorem~\ref{thm:joint}, given any desired final
+exponent $r>0$, take $b_1>2c+r+2$ in \eqref{eq:fromroot}. For
+recovery the substitution of the full-message benchmark costs at most
+\[
+           0\le 2^{-\min(m,\lambda)}-2^{-m}\le2^{-\lambda}.
+\]
+For chosen pairs $\ell=1$. This proves \eqref{eq:games} for the
+same scheme in both experiments.
 
-Finally \eqref{eq:GL} is valid with $p$ replaced on its right by the deterministic
+For Theorem~\ref{thm:multi}, \eqref{eq:GL} is valid with $p$ replaced
+on its right by the deterministic
 upper bound $\lambda^c$, also when the instance size is random, by averaging
 \eqref{eq:harmonic} and Cauchy--Schwarz. For a desired final exponent $r>0$ take
 the fixed integer
@@ -1953,14 +2763,420 @@ $k=4c+2\lceil r\rceil+2$ and use $\eta=B^{-k}$. The excess in
 \]
 For each fixed $k$, the preceding proof varies $h,D,C$ while
 keeping $P_*$ fixed. Varying $k$ in this last step leaves the real
-advantage unchanged. Undoing the root comparisons of Section~\ref{sec:root} therefore
+advantage unchanged. Undoing the root comparisons of Section~\ref{part:root} therefore
 proves the theorem.
 \end{proof}
 
-\section{A compact token for one challenge}\label{sec:pauli}
+\section{Commuting-operator interfaces without Connes embedding}\label{part:interfaces}
+
+Theorem~\ref{thm:boundary} makes the location of a computational
+restriction essential. We keep the chooser and splitter efficient.
+After release, the receivers have local QPT circuits and one use of
+an additional resource. Its algebras can be arbitrary commuting von
+Neumann algebras. We make no assumption of Connes embedding or
+approximation of their correlations by finite-dimensional spatial
+ones. A resource may be specified separately for each parameter and
+receiver count. Its initial state is independent of the QPT experiment.
+Section~\ref{part:release} will allow dependence on the common secret
+release as well.
+
+Throughout this section the assumption is \eqref{eq:matrix} against
+\emph{nonuniform QPT with polynomial classical advice}, except where
+uniform sampling is specified. The advice is a string fixed before
+key generation. It supplies short descriptions for individual
+comparisons. It gives no oracle access to an infinite-dimensional
+system. The scheme, its parameters and the benchmarks of
+\eqref{eq:games} are unchanged.
+
+\subsection{Polynomial local question sets}\label{part:questions}
+
+After release, let local circuits produce correlated classical records
+$u_i$ of polynomial bit length, containing questions $z_i$ from sets
+of polynomial cardinality at each site. On those questions the
+resource returns polynomial-bit answers with law
+$P(\mathbf y\mid\mathbf z)$. Its marginal at site $i$ depends only
+on $z_i$. The final local answer is an efficient classical function
+$g_i(u_i,y_i)$, with any local coins included in $u_i$. The resource
+receives no quantum system. A list of legal questions can be part
+of the advice. The number of joint question tuples can be exponential.
+
+\begin{theorem}[Classical interface]\label{thm:questions}
+Both bounds in \eqref{eq:games} hold in this model for arbitrary
+no-signalling correlations, including $C_{qc}$. With efficient marginal
+samplers the local question sets can also have exponential cardinality.
+Uniform samplers and uniform machines in the latter statement require
+only uniform QPT hardness.
+\end{theorem}
+\begin{proof}
+In recovery keep just the prefix of the answer. Given the records,
+write $q_i(a\mid u_i)$ for the marginal probability of the tested
+symbol $a$. The conditional probability that everyone is correct is
+at most $\min_i q_i(a\mid u_i)$, by independence of the resource
+from the prior workspace and the marginal condition.
+
+Fix an inverse polynomial $\epsilon>0$. At each site, count and
+question, take $J_c$ independent samples of its answer marginal,
+where $J_c$ is a polynomially bounded power of two. Store these samples
+in a classical table. For each fixed record and symbol the empirical
+probability $\widehat q_i(a\mid u_i)$ differs from the true marginal
+by more than $\epsilon$ with probability at most
+$2\exp(-2J_c\epsilon^2)$. The logarithm of the number of records,
+symbols and sites is polynomial. A union bound permits fixing a table
+accurate simultaneously for all of them before key generation.
+For each record the table gives an actual distribution.
+
+Alternatively, with marginal samplers generate the lists locally
+for the records actually drawn, retaining the lists as further
+records. For a fixed tested symbol the conditional expected absolute
+error is at most $1/\sqrt{J_c}$. The expected minimum changes by at
+most $p_{\max}/\sqrt{J_c}$, which we take at most $\epsilon$.
+Neither construction uses the correct symbol to generate the lists.
+
+Draw one common uniform threshold $j\in[J_c]$. At additive cost at
+most $\epsilon$ we can upper bound the joint win by requiring at
+every site
+\begin{equation}\label{eq:threshold}
+                 J_c\widehat q_i(a\mid u_i)\ge j .
+\end{equation}
+Indeed the fraction of thresholds accepted by all sites is the
+minimum empirical probability. This is a verifier's score for a
+specified $a$. It requires no joint simulation of answers for all
+symbols. The score can be evaluated through the top changes by an
+efficient verifier knowing the target.
+
+After those changes append a fresh independent threshold $j_t$ to
+each panel point, shared across sites. Use the projections accepting
+\eqref{eq:threshold} on purified record circuits. For a fixed record,
+summing the counts of accepted thresholds over all symbols gives
+$J_c$. Hence the mean projection for a uniform symbol and independent
+threshold is $I/d$ on the whole record space. Use total parsing on
+malformed records and conjugate by the purified unitary to preserve
+this identity. In the independent-symbol comparison condition on
+the distinct mask points and average the independent pairs
+$(a_t,j_t)$. Lemma~\ref{lem:moment} applies even though different
+symbols at a fixed threshold need not have orthogonal acceptance
+projections. Lemma~\ref{lem:walk} uses only the tested projection.
+All subsequent tests are efficient with the specified table or
+sampler. Sections~\ref{part:paths}--\ref{part:quantifiers} apply.
+For each desired final exponent choose $\epsilon$ smaller than the
+target error by a further inverse-polynomial factor and keep that
+advice family fixed for the proof.
+\end{proof}
+
+\subsection{Quantum ports and a two-step Krylov dilation}\label{part:ports}
+
+Allow local QPT preprocessing after the split and release,
+simultaneous interaction with a device through one quantum port per
+receiver, then local QPT postprocessing with retained quantum memory.
+Pad input and output to the same port dimensions $d_i$. The product
+$\prod_i d_i$ is polynomial. The device has an arbitrary Hilbert
+space $\mathcal K$ with unit vector $\Omega$. The port interaction
+$U_i$ is a unitary matrix whose entries belong to the algebra of site
+$i$ on $\mathcal K$. The algebras commute across sites. Settings
+may be part of the port. The device vector and unitaries need not
+be computable. This includes finite-input, finite-output measurements
+by unitary dilation, for example any fixed finite nonlocal game on
+a fixed set of parties.
+
+\begin{theorem}[Quantum interface]\label{thm:ports}
+The simultaneous scheme satisfies \eqref{eq:games} with the quantum
+interface above under the classical-advice assumption.
+\end{theorem}
+\begin{proof}
+Two different finite descriptions are needed. A central channel is
+enough to evaluate a single joint score. The walk also needs repeated
+coherent local calls, which require a separate argument.
+
+\paragraph{Through the top changes.}
+Trace out $\mathcal K$ to obtain the one-use channel on all ports.
+For input and output dimensions $d_{\rm in},d_{\rm out}$ the Choi
+matrix supplies at most $d_{\rm in}d_{\rm out}$ Kraus operators by
+positive factorization. Stacking these gives an isometry, which
+extends to a polynomial-dimensional unitary after padding. Successive
+elimination down the columns decomposes it into polynomially many
+two-level rotations and phases. Rounding and gate synthesis yield a
+central circuit to any inverse-polynomial accuracy as classical
+advice. Isometries within norm $\xi$ give output trace-norm error
+at most $2\xi$ even on a reference, by subtracting the two factors
+and tracing the environment. Use the same approximation at both
+endpoints of the top comparisons. Its two errors can be charged
+outside the telescoping sum. The existence of this central circuit
+does not imply separated implementation.
+
+\paragraph{The actual joint score.}
+For the post-change panel use the true commuting realization. Let
+$P_{it}$ be the purified local correct projections on finite workspace
+and $\mathcal K$. Each uses $U_i$ once forward and once adjoint.
+Writing $J_\Omega\xi=\xi\otimes\Omega$, define maps on finite local
+spaces by
+\[
+  T_{it}(Y)=J_\Omega^*P_{it}(Y\otimes I)P_{it}J_\Omega,
+          \qquad F_i=\E_t T_{it}(I).
+\]
+On the finite space dilate $r(F_i)$ as before, and extend the clean
+inclusion by the device identity when forming $P'_{it}$. In
+\eqref{eq:continuation} use the compression
+$J_\Omega^*P'_{it}(Y\otimes I)P'_{it}J_\Omega$ in place of
+$P'_{it}YP'_{it}$. The same estimate for $RF'R$ gives
+$\Phi(I)\preceq R$. Thus $D,A,N,w_i$ live on finite spaces.
+
+In the true cross term use $w_i\otimes\Omega$. The weight $Z$
+acts only on finite spaces and commutes with every other site's
+projection. After dropping $U_t$ each squared norm involves just
+one site's projection and the finite weights. These are precisely
+the compressed norms, so \eqref{eq:walkbound} and
+\eqref{eq:stoppart} apply. The diagonal term uses the compressed
+$F_i$. This proves \eqref{eq:panelwalk} with finite local tests,
+retaining the common device state in the joint score.
+
+\paragraph{Two-step local dilation.}
+For a port of dimension $d_i$ write $U=(U_{ab})$ and form the
+Krylov space
+\begin{equation}\label{eq:krylov}
+ K_0=\operatorname{span}\{\Omega,\ U_{ab}\Omega,\
+                     U_{cd}^*U_{ab}\Omega : a,b,c,d\in[d_i]\}.
+\end{equation}
+Its dimension is at most $1+d_i^2+d_i^4$. In the port tensored with
+$K_0$ restrict $U$ to the span of all $\ket j\Omega$ and
+$U^*(\ket j U_{ab}\Omega)$. The images are respectively
+$\sum_l\ket l U_{lj}\Omega$ and $\ket j U_{ab}\Omega$, in the
+same finite ambient space. Complete this isometry to a unitary there.
+Its adjoint on every $\ket j U_{ab}\Omega$ agrees with the original.
+Consequently it reproduces the full column $P_{it}J_\Omega$ even
+with arbitrary intervening finite circuits on the port and memory.
+This holds simultaneously for all such settings. Take coordinates
+with $\Omega$ the first basis vector.
+
+Each continuation uses a new copy of this local environment. Append
+it to $V$ in Section~\ref{part:normalization}, and retain its output
+along with the index. The Gram operator is $RF'R$ and normalization
+implements the compressed $\Phi$. In Lemma~\ref{lem:moment} the
+centered variables now come from $T_{it}(I)$, effects of mean
+$I/d$ under uniform symbols. Each factor in a word is a contractive
+column $P_{it}J_\Omega$ with a fresh retained environment. Unfiltered
+prefixes are still contractions conditional on the indices in the
+word, and $I-r(F)$ acts as the identity on the retained factors
+apart from its action on the finite workspace. Thus the word estimate
+holds also on entangled inputs.
+
+Round the finite local extensions as for the central channel, to
+accuracy smaller than $\lambda^{-e}$ divided by a polynomial bound
+on uses and a constant safety factor. Telescoping circuit norms and
+splitting the precision budget with Section~\ref{part:normalization}
+gives the required effect accuracy. These descriptions are fixed
+before key generation and support all subsequent comparisons. For
+each target exponent use correspondingly small endpoint error in the
+central simulation. Equation~\eqref{eq:sum} then gives the claimed
+bounds. The local extensions need not realize the device jointly.
+\end{proof}
+
+\subsection{Dependence on the full secret release}\label{part:release}
+
+The secret key contains many more bits than can be supplied through
+the preceding interfaces. Including it as an ordinary question could
+require exponentially many settings. Nevertheless the reduction
+can accommodate arbitrary dependence on this particular string.
+
+\begin{theorem}[Release-dependent interface]\label{thm:release}
+Under nonuniform QPT LWE with polynomial classical advice,
+\eqref{eq:games} continues to hold in Theorems~\ref{thm:questions}
+and~\ref{thm:ports} if the entire common $\sk$ may also index the
+resource, without charge to the question or port budget. For each
+fixed release the resource is independent of the other registers.
+The dependence on $\sk$ need not be computable. Other data, including
+the public key, ciphertexts, local transcripts and private memory,
+are available to the local circuits and reach the resource only
+through the specified interface.
+\end{theorem}
+
+\begin{proof}
+Start with mathematical descriptions for every release. Use the
+marginal tables of Section~\ref{part:questions}, or the actual channel
+and local moment realizations of Section~\ref{part:ports}, separately
+for each release. For marginal samplers the same argument can retain
+the sampled lists in the records. In the quantum case use the
+actual realization for the common release at each panel index in
+the cross term and the one-site compressions for the walk. Only
+one true joint interaction occurs at any given index. In the
+independent-symbol calculation the settings are fixed before
+averaging the symbols. The statistical inequalities therefore hold
+for these families even though their combined description could
+be exponential. Place any varying public data and local programs
+on the input of a padded universal circuit. The operator estimates
+on that space are then uniform over these inputs.
+
+\paragraph{Where the release enters.}
+A top comparison evaluates one joint score with the actual release
+specified by selectors and selected private keys. A root test at a
+fixed panel uses only one release per $r_t$, with the remaining
+selectors fixed. For the independent-input comparison in
+\eqref{eq:rootzero} the free matrices may be drawn first since the
+score is linear in $F_{i0}$. These lookup keys do not depend on the
+symbols supplied by the tree comparison. Polynomially many
+release-specific descriptions suffice in these cases once the
+independent exterior data have been fixed.
+
+The difficulty occurs at positive depth. The child test applies
+nonlinear filters to averages over exponentially many possible
+matrices. Sampling one matrix and applying the filter to its
+effect need not give the filter of the average. We approximate
+these averages in operator norm only inside a computational
+comparison. We keep the original averages in the statistical count
+and mean inequalities.
+
+\paragraph{Short lists for operator averages.}
+For fixed test parameters and label, let $F$ be one of the averages
+$F_{ij}$ on at most $w_*$ qubits. The space can have dimension
+$2^{w_*}$ with $w_*$ polynomial. Take $H$ independent summands,
+with empirical mean $\overline F$. For every positive integer $k$,
+\begin{equation}\label{eq:shortlist}
+ \E\Tr(\overline F-F)^{2k}
+       \le 2^{w_*}(k+1)k^{2k}/H^k .
+\end{equation}
+Indeed the centered summands are self-adjoint contractions. A word
+with a singleton index has zero expectation, and all other words
+use at most $k$ indices, as in Lemma~\ref{lem:moment}. Their traces
+are bounded in modulus by the dimension. For inverse-polynomial
+$\nu>0$ choose $k=w_*+2$ and the next power of two
+$H\ge16k^2/\nu^2$. The right side is less than $\nu^{2k}$.
+Since the trace of the even power dominates the norm to that
+power, some list achieves $\|\overline F-F\|\le\nu$.
+
+Each list stores actual parent labels and maps, fixing the parameters
+of each listed invocation. Apply the argument recursively to both
+averages in \eqref{eq:increment} at each such invocation. With the
+constant depth $D$ of Section~\ref{part:quantifiers} the resulting
+tree has polynomially many leaves, hence only polynomially many
+release descriptions. A reversible circuit can read these lists
+coherently from classical advice.
+
+\paragraph{Noncommutative Chebyshev estimate.}
+To bound the precision needed at the leaves, let $f$ be a polynomial
+of degree $l$ with $|f|\le1$ on $[0,1]$. For positive contractions
+$A,B$ we have
+\begin{equation}\label{eq:chebbound}
+    \|f(A)-f(B)\|\le4\Big(\sum_{j=1}^l j^2\Big)\|A-B\| .
+\end{equation}
+Indeed the Chebyshev coefficients of $f((1+t)/2)$ have modulus at
+most two by the cosine formula. Write $T_j(\cos t)=\cos jt$ and
+$U_j(\cos t)=\sin((j+1)t)/\sin t$, with continuous endpoint values.
+The three-term recurrence gives, in the indicated order for
+self-adjoint contractions $X,Y$,
+\begin{equation}\label{eq:chebdifference}
+ \begin{aligned}
+ T_j(X)-T_j(Y)
+   &= U_{j-1}(X)(X-Y)\\
+   &\quad+2\sum_{s=1}^{j-1}U_{j-1-s}(X)(X-Y)T_s(Y).
+ \end{aligned}
+\end{equation}
+For example the recurrence for the difference has inhomogeneous
+term $2(X-Y)T_s(Y)$ at step $s+1$ and initial difference $X-Y$.
+Since $\|U_j(X)\|\le j+1$, the norm is at most
+$j^2\|X-Y\|$. Rescaling $X=2A-I$, $Y=2B-I$ proves
+\eqref{eq:chebbound} without any commutation hypothesis.
+
+Thus the binomial filters in the count argument have polynomial
+perturbation factors. Products and powers of contractions lose at
+most the sum of their factor errors. In particular, if the error
+entering one level is $\zeta$, its output error is at most
+$P(\lambda)(\zeta+\nu)$ for a fixed polynomial $P$ bounding the
+filter and product costs in \eqref{eq:increment}. Iterating over
+constant depth permits any desired inverse-polynomial accuracy using
+polynomial list lengths and sufficiently accurate circuits at the
+leaves. The joint event loses at most the sum of local errors.
+Here one can use the exact walk effects in the statistical recursion
+and approximate them afresh at each computational comparison,
+including \eqref{eq:rootzero}.
+
+\paragraph{Why the advice is independent of the challenge.}
+In a bit encryption comparison the supplied public key occupies an
+unprocessed unselected position. The selected private keys of that
+layer, both branches at completed layers, other selected keys, tag
+tapes, panel and needed path and sibling labels can all be sampled
+independently of the supplied public key and its challenge. For
+stream comparisons the corresponding data are independent of the
+supplied stream. In the tree comparison the panel and free selectors
+are independent of the supplied expansion. Its symbols may vary.
+The direct sampler of Section~\ref{part:direct} uses the original
+uniform node label at a layer change. The new preimage is never
+an extra test input. At a singleton the test remains unchanged
+through all suffix changes. Nonreached positions and rank aborts
+give a common output.
+
+There are only polynomially many choices of count, site, target
+length and prediction length. Advice can include the lists for
+all these choices, with other public data on the inputs. In
+particular the chooser's output is not fixed by conditioning on
+the unknown public key. The public key contains unselected keys
+which are absent from the release. Allowing the device to depend
+arbitrarily on that public key would invalidate this fixing argument.
+
+More formally, suppose an inverse-polynomial oriented gap persisted
+on an infinite subsequence. Pad and choose the comparison index as in
+Section~\ref{part:quantifiers}. Reverse the sign if needed and fix the
+independently sampled exterior data for at least the average signed
+gap. This fixes no part of the supplied comparison sample. Conditional
+on those data the operators to be approximated are independent of
+that sample, even though the state on which they act may depend on
+it. Include the fixed data, short lists and needed release-specific
+descriptions in classical advice. Choose errors smaller than the gap
+after accounting for polynomial multiplicities, and take arbitrary
+advice elsewhere. The resulting nonuniform comparison contradicts
+the stated assumption. Different comparisons may use different lists
+because the statistical inequalities were proved for the original
+effects throughout.
+\end{proof}
+
+This sparsification supplies short descriptions for averages of
+locally describable tests. It cannot supply an arbitrary circuit at
+a fixed release on polynomially many split qubits. The distinction
+between polynomial joint port \emph{dimension} and polynomially many
+qubits is therefore essential to the scope of the result.
+
+\section{Rate variants of the simultaneous construction}\label{part:rates}
+
+\subsection{One tail slot for common recovery}
+
+If only common recovery and ordinary IND-CPA are required, fix the
+slot bit in \eqref{eq:payloads} to zero and omit the filler. The
+length is then $m-\min(m,\lambda)+H(\lambda)$, giving limiting
+rate one when $m/H(\lambda)\to\infty$. This statement uses uniform
+QPT LWE. The recovery proof in Section~\ref{part:bothroot} never
+changes a tail and uses only independence from the prefix.
+
+For ordinary IND-CPA, first consider encryption of the short token
+alone. The chosen-pair proof for the top change works for arbitrary
+pairs of $t_0$-bit terminal vectors in each row, without any payload
+comparison. Copying a classical guess gives pre-release token
+indistinguishability. In the one-slot CPA experiment replace the
+real encrypted token by a fixed dummy token. The reduction knows
+the real seed and can form the corresponding tail. Now the seed
+is unused elsewhere, so replace the stream by uniform. The final
+law is independent of the column for equal lengths. This argument
+has no key release. It does not prove chosen-pair unclonability for
+the one-slot version. The rate-one decision theorem in
+Section~\ref{part:storage} has different hypotheses.
+
+\subsection{Rescaling above a prescribed length threshold}
+
+Under the nonuniform classical-advice form of \eqref{eq:matrix},
+fix $\gamma>0$. Choose a polynomial bound $H(n)\le C n^A$ at
+native dimension $n$ and an integer $t>A/\gamma$. Use the entire
+two-slot scheme at $n=\ceil{\lambda^{1/t}}$ for every batch and
+length at external parameter $\lambda$. In particular the prefix
+cutoff becomes $\min(m,n)$. For every $m\ge\lambda^\gamma$,
+$H(n)/m=O(\lambda^{A/t-\gamma})=o(1)$, with no dependence on
+the batch bound. A gap inverse polynomial in $\lambda$ along an
+infinite subsequence gives a gap inverse polynomial in $n$ by
+selecting one such $\lambda$ as classical advice for each relevant
+$n$. All costs remain polynomial since $\lambda\le n^t$.
+This tradeoff changes the native dimension and leaves the cost
+formula at that dimension unchanged.
+
+\section{A compact token for one challenge}\label{part:pauli}
 
 We now prove Theorem~\ref{thm:single}, using the stream and
-parameters of Section~\ref{sec:packpars}. For one challenge we can
+parameters of Section~\ref{part:packpars}. For one challenge we can
 remove the tables and the inner-product mask. We need to handle an arbitrary
 \emph{pair} of $t$-bit tokens.
 Changing one bit at a time would be problematic. For a fixed strategy,
@@ -2047,7 +3263,7 @@ disclosed independent sign also works.
 
 \subsection{Controlled Pauli encryption of a whole token}
 
-Return to the native dimension $n$ of \secnum{sec:lwe}. Set
+Return to the native dimension $n$ of \secnum{part:lwe}. Set
 \begin{equation}\label{eq:compact}
  t=1+\kappa,\qquad s_0=2n+1,\qquad d_0=2^{s_0},\qquad
  h_0=2s_0t+t(t+1)/2 .
@@ -2144,7 +3360,7 @@ $J=d_0^2$ gives excess at most $\tfrac12\sqrt{2/d_0}=2^{-n-1}$
 in every conditioning, and hence on average.
 \end{proof}
 
-\section{A packed receiver non-committing header}\label{sec:packed}
+\section{A packed receiver non-committing header}\label{part:packed}
 
 The single-challenge header must protect the $h_0$ key bits in
 \eqref{eq:compact}. A separate LWE public matrix for every bit would
@@ -2321,7 +3537,7 @@ This gives an explicit distinction between security for short messages
 and a high rate for long messages.
 \end{proof}
 
-\section{One key distribution across polynomial lengths}\label{sec:length}
+\section{One key distribution across polynomial lengths}\label{part:length}
 
 A fixed relation between the LWE dimension and a minimum message
 length is unnecessary. For $\lambda\ge4$ independently generate a native key pair for
@@ -2396,10 +3612,10 @@ generator and the encryption rule.
 The geometric scheme gives no security claim for subpolynomial lengths
 in $\lambda$. A small dimension can be selected
 infinitely often, and $\lambda$ need not be polynomial in that dimension. The
-native scheme of \secnum{sec:packed} remains
+native scheme of \secnum{part:packed} remains
 available for these lengths at its native overhead.
 
-\section{The capacity of black-box comparison reductions}\label{sec:compare}
+\section{The capacity of black-box comparison reductions}\label{part:compare}
 
 The two-slot argument pays for both possible messages. Is this
 expense forced by the proof method? We examine proofs that use a
@@ -2501,7 +3717,7 @@ the following two facts hold at the given parameters.
 \item Whenever a physical strategy satisfies $\max_j|g_j(A)|\le r$, it has $w(A)\le
 1/2+1/32$, where $r>0$. This implication is a mathematical reduction guarantee for
 arbitrary strategies with this interface.
-\item On the five efficient strategies in Section~\ref{sec:probes},
+\item On the five efficient strategies in Section~\ref{part:probes},
 $|g_j|\le\delta\le r/4$ for every $j$. Assume $\eta\le1/128$.
 \end{enumerate}
 
@@ -2518,7 +3734,7 @@ If $m/(h+\log\lambda)\to\infty$, the limiting upper rate is $1/2$.
 
 The number of tests does not enter \eqref{eq:half}. Uniform smallness in condition
 2 does matter. For an infinite family with uniform budgets, first mix with $C_{00}$
-to extend the implication to the closure, as in Section~\ref{sec:signed}. The slack
+to extend the implication to the closure, as in Section~\ref{part:signed}. The slack
 becomes uniform under mixing, and \eqref{eq:budget} gives a common Lipschitz bound
 in the maximum operator norm of the effect differences. On $w\ge1/2+1/32+\xi$ the
 open sets $|g_j|>r$ then have a finite subcover. Apply the argument with $1/32+\xi$
@@ -2530,10 +3746,10 @@ Condition 2 is usually supplied by hardness, since the five strategies are
 efficient. For a polynomial list of uniformly indexed tests the needed uniformity
 follows by standard estimation on the efficient probes when both sides can be
 sampled, or by the corresponding nonuniform hardness assumption.
-The bound itself is unconditional. Section~\ref{sec:fresh} treats adaptive
+The bound itself is unconditional. Section~\ref{part:fresh} treats adaptive
 calls and shows that the packed construction attains the rate.
 
-\subsection{Five strategies and a common fallback}\label{sec:probes}
+\subsection{Five strategies and a common fallback}\label{part:probes}
 
 Write $C_{ij}$ for the constant answers $(i,j)$. Use the following strategies with
 the same public-key and pair interface.
@@ -2565,7 +3781,7 @@ the negative part.
 We first prove a dimension inequality for such ensembles. It also applies directly
 to honest ciphertexts.
 
-\subsection{Decoding two subnormalized ensembles}\label{sec:ensembles}
+\subsection{Decoding two subnormalized ensembles}\label{part:ensembles}
 
 Fix $p$ and omit it. For distinct $x,y$ define $t_{xy}\ge0$ by
 \begin{equation}\label{eq:pairs}
@@ -2660,11 +3876,11 @@ The optimizing decision need not be efficient.
 
 The key step below is to obtain suitable positive matrices from a general signed comparison.
 
-\subsection{From a signed score to two releases}\label{sec:signed}
+\subsection{From a signed score to two releases}\label{part:signed}
 
 \begin{lemma}[A common fallback]\label{lem:score} Suppose \eqref{eq:affscore} has
 budget $B$ and $F(A)\le U$ for every physical strategy in
-Section~\ref{sec:compare}. Write
+Section~\ref{part:compare}. Write
 \[
  d_i=U-F(C_{ii}),\qquad f_i=U-F(F_i),\qquad u=U-F(C_{10}).
 \]
@@ -2767,7 +3983,7 @@ There are real $a_j$ with
 For completeness, separate the compact convex image $(g(A),w(A))$ from the open
 convex region $\|g\|_\infty<r,\ w>V$. The coefficient of $w$ in a separating
 functional with the open region above the image must be nonnegative by
-unboundedness upwards, and strictly positive by strict feasibility. Normalize it to
+unboundedness above, and strictly positive by strict feasibility. Normalize it to
 1 and denote the remaining coefficients by $-a_j$. The infimum on
 the open side is $V-r\sum_j|a_j|$, approached with $g_j$ tending to
 $r\,\operatorname{sgn}(a_j)$. A maximizing
@@ -2784,7 +4000,7 @@ It follows that $u-d_0-d_1-f_0-f_1\ge1/2-4/32-6e-\eta\ge39/128>1/4$. Substitutio
 \eqref{eq:scoregap} proves \eqref{eq:half}.
 \end{proof}
 
-\section{Adaptive fresh calls and sharpness}\label{sec:fresh}
+\section{Adaptive fresh calls and sharpness}\label{part:fresh}
 
 In this section $q$ counts calls to a one-challenge strategy. The
 batch size within each call is one. A tester may adapt across calls
@@ -2796,7 +4012,7 @@ entangle inputs, adapt to earlier replies, and schedule calls subject to the
 interface. Unused call positions may be filled with dummy calls whose results are
 discarded. There is no reset to an internal state of a previous call. Replacing all
 but one call by fixed efficient strategies gives a one-call test as in
-Section~\ref{sec:compare}.
+Section~\ref{part:compare}.
 
 \begin{theorem}[Subquadratic transfer with fresh calls]\label{thm:fresh}
 Use the same uniform-pair game and correctness bound as in Theorem~\ref{thm:affine}.
@@ -2811,7 +4027,7 @@ where $a$ is fixed, $L\ge1$ is polynomially bounded and $\rho$ is
 negligible, all independent of the strategy.
 Assume that the absolute differences are negligible uniformly in $j$
 when all positions use $C_{00}$, and when a uniformly chosen position
-uses any one of the five strategies in Section~\ref{sec:probes} while the others
+uses any one of the five strategies in Section~\ref{part:probes} while the others
 use $C_{00}$. Then \eqref{eq:halfas} holds.
 \end{theorem}
 
@@ -2876,7 +4092,7 @@ and only fresh calls through the classical-answer interface.
 Likewise the controlled reflections in \cite[Section~8]{clx} and
 Lemma~\ref{lem:mask} go beyond this interface.
 
-\subsection{Attainment with the compact construction}\label{sec:match}
+\subsection{Attainment with the compact construction}\label{part:match}
 
 Consider the native scheme of Theorem~\ref{thm:single} with a fixed
 polynomial message length $m=m(n)$. The derivation of
@@ -2908,20 +4124,17 @@ limiting supremum is exactly $1/2$ under the stated short-release
 condition. The same example is a one-call instance of the fresh-call
 condition with $a=1$. Any batch guarantee that includes one challenge
 inherits the upper bound when its one-challenge proof has this form.
-The proof of Theorem~\ref{thm:multi} itself uses coherent operations
-on local circuits, so the comparison theorem does not classify
-that proof.
+The proofs of Theorems~\ref{thm:joint} and~\ref{thm:multi} use
+coherent operations on local circuits, so the comparison theorem
+does not classify those proofs.
 
 For comparison, correctness alone implies $D\ge(1-\eta)M$.
 At each honest key pair, $\rho_x\preceq I$ for a ciphertext density
 matrix, so $\sum_x\Tr(E_x\rho_x)\le D$. Average over setup.
 This gives the elementary upper rate one and leaves open the
-unrestricted computational question between these two rates.
+computational rate for chosen pairs between these two bounds.
 
-\setcounter{savednumber}{\value{equation}}
-\setcounter{equation}{0}
-\renewcommand{\theequation}{\Alph{equation}}
-\section{What a delayed opening can specify}\label{sec:delay}
+\section{What a delayed opening can specify}\label{part:delay}
 
 The comparison bound allows arbitrary ciphertexts and derives
 two ensembles from a score. There is a different, elementary limit
@@ -3021,7 +4234,7 @@ after preparing independent blocks. Then
 Drop each coefficient using positivity. The same inequality holds for subnormalized
 branches $\rho_{u,e}$ summing to $\rho_u$, since $0\preceq\rho_{u,e}\preceq\rho_u$.
 
-For the block of Section~\ref{sec:block}, fix the target strings
+For the block of Section~\ref{part:block}, fix the target strings
 $z_i$ and take independent uniform $k_i$. The private suffixes
 $t_i$ must remain independently sampled and averaged, including
 after the exterior conditioning. The conditional average input
@@ -3038,7 +4251,7 @@ the target labels. The exponent here counts decoded bits. The key description
 length $K$ can be much larger.
 
 \paragraph{Ordinary decryption in a direct-label format.}
-Consider one table row as in Section~\ref{sec:tables}, with $\ell$
+Consider one table row as in Section~\ref{part:tables}, with $\ell$
 ordinary input positions plus its public affine column. Encode the
 $\ell$ active $X$ labels directly in a block, before any compression.
 The private suffixes are still averaged as above. Suppose the public tables,
@@ -3137,9 +4350,7 @@ does not give efficient evaluation of this separating function.
 The next construction uses a single marginal for which the quantum
 input can be replaced before applying generator security.
 
-\setcounter{equation}{\value{savednumber}}
-\renewcommand{\theequation}{\arabic{equation}}
-\section{Rate one with a quantum storage bound}\label{sec:storage}
+\section{Rate one with a quantum storage bound}\label{part:storage}
 
 There is a useful case where the \emph{one-sided} generator argument does work. The
 restriction is on the state going into the receivers, before the common classical
@@ -3147,9 +4358,9 @@ secret key is supplied. No receiver has to report whether decryption succeeded.
 
 \begin{theorem}[Bounded quantum storage at one receiver]\label{thm:storage}
 Fix an efficiently computable polynomial bound $Q(\lambda)\ge1$ at
-setup. Assume \eqref{eq:basicLWE}. Use the seed length $\kappa$ and the
+setup. Assume \eqref{eq:matrix}. Use the seed length $\kappa$ and the
 bit encryption lengths $(p_P,s_P,c_P)=(p_0,s_0,c_0)$ of
-Section~\ref{sec:basic}. There is a stateless PKE with classical keys
+Section~\ref{part:basic}. There is a stateless PKE with classical keys
 of length $\operatorname{poly}(\lambda,Q)$ and
 ciphertext length
 \begin{equation}\label{eq:storage}
@@ -3159,9 +4370,11 @@ where $H=\poly(n,\lambda)$ is the number of coins used by the
 Clifford sampler below. Here $n$ counts qubits. For $1\le q\le Q$ independently
 prepared challenges under one public key, let a common fair bit select from $q$
 message pairs chosen together after seeing $\pk$, with equal lengths within each
-pair. All $q+1$ receivers receive the same secret key. For every QPT strategy their
-joint success is at most $1/2+\operatorname{negl}(\lambda)$ under the following
-condition.
+pair. All $q+1$ receivers receive the same secret key. We use the default
+uniform QPT model without external advice. In particular, the strategy
+has no access to an arbitrary externally supplied quantum advice state.
+For every such strategy, joint success is at most
+$1/2+\operatorname{negl}(\lambda)$ under the following condition.
 
 \begin{itemize}
 \item At the split one receiver can be designated efficiently from a classical flag
@@ -3169,8 +4382,9 @@ or the register lengths. On every branch for every input to the split channel, t
 designated receiver has at most $a=n-\kappa-2\lambda$ quantum bits of storage.
 Classical records of arbitrary polynomial length are allowed. Other receivers need
 no storage bound.
-\item The count includes retained shares of entanglement, quantum advice and
-private quantum memory available at that instant. Fresh local work space after
+\item The count includes every quantum register the designated receiver
+retains at the split, including private memory, auxiliary states and
+shares of entanglement prepared within the strategy. Fresh local work space after
 release is unrestricted within QPT. The flag can be an existing classical record
 made available to the reduction. Measuring a coherent choice of routes to create a
 flag is not assumed to preserve the strategy.
@@ -3189,7 +4403,7 @@ classical side information. A more general state condition is given below.
 
 \paragraph{Linear quantum length.} If $\lambda$ denotes the external parameter, the
 quantum count can also be made $O(\lambda)$ for fixed $Q$. Use the classical
-primitives of Section~\ref{sec:basic} at LWE dimension
+primitives of Section~\ref{part:basic} at LWE dimension
 $\mu=\lceil\lambda^{1/3}\rceil$, while retaining $\lambda$ in the storage slack and
 the Clifford sampler. Then $\kappa(\mu)=O(\mu^2\log^2\mu)=o(\lambda)$ in
 \eqref{eq:storage}. This is a polynomial reindexing. For uniform security, at
@@ -3255,7 +4469,7 @@ IND-CPA hybrids. In each comparison embed the supplied public key opposite the
 selected column before the pair choices. The other ciphertexts at
 that column can be generated publicly and the reduction can release
 every selected secret. The padded signed averaging argument of
-Section~\ref{sec:quantifiers} covers the case where $q$ depends on
+Section~\ref{part:quantifiers} covers the case where $q$ depends on
 the public key. An equivalent sampling order now uses independent uniform arrays
 $r_{ij}$ and encrypts in column $d$ the row
 \[
@@ -3387,11 +4601,12 @@ absent. An unrestricted splitter may add quantum ancillas, and a
 coherent route choice need not survive measurement. No general
 efficient designation for that game follows from the storage estimate.
 
-\section{Scope of the finite checks}\label{sec:checks}
+\section{Scope of the finite checks}\label{part:checks}
 
 The companion program uses integer and rational arithmetic, including
-pairs of integers for complex amplitudes. It exercises the following
-finite instances.
+pairs of integers for complex amplitudes. One separate trigonometric
+consistency check uses floating point. The following examples describe
+the scope of the four suites.
 
 \paragraph{Fresh batches.}
 The program enumerates Hankel images through six bits and checks the
@@ -3403,10 +4618,37 @@ increment inequalities, pivotal substitutions with a common draw,
 two levels of tag paths, compressed tables and singleton header laws.
 The spectral example uses a rank-one low subspace. The proof for
 general subspaces uses the column norm estimate in
-Section~\ref{sec:count}. The test of \eqref{eq:handle} uses direct labels.
+Section~\ref{part:count}. The test of \eqref{eq:handle} uses direct labels.
 Through $\lambda=512$ the program compares layer sums with closed
-counts and checks rate identities. These are arithmetic checks of
+counts by field type. These are arithmetic checks of
 \eqref{eq:layout}. They do not serialize ciphertexts.
+
+\paragraph{Common recovery and interfaces.}
+The program tests the alternating filter, the amplification angle,
+a rational dilation and the exact fixed point of a small normalized
+walk. It bounds the score $49/100$ in this example by summing
+one-site diagonal bounds and weighted cross-term costs.
+It checks conditioned panel words,
+the offset and slot distributions, gate tables with repeated ports,
+and a nonzero initial count event. For all 400 ordered batches of
+one to three distinct three-bit tags, each row must end at its
+shortest nonempty distinguishing prefix. The checks reject both a
+singleton stop at the root and a stop with two rows at one terminal.
+The program enumerates a complex block family and tests a shared-reference
+product estimate. For \eqref{eq:jointlayout} it counts fields on a
+toy circuit with one AND and one XOR per top output in place of the
+tree computation. The count includes the prefix field, both tail
+slots and all four cells even at a terminal with repeated ports.
+The program also checks error exponents.
+For the interfaces it checks the common-threshold
+minimum in \eqref{eq:threshold}. A controlled cyclic shift checks
+the two-step dilation of \eqref{eq:krylov} on all matrix units of
+a port and a memory qubit. A fourth trace moment is compared with
+the surviving words in \eqref{eq:shortlist}, and the ordered
+recurrence \eqref{eq:chebdifference} is checked on noncommuting
+matrices. The finite
+examples do not certify an arbitrary device, the existence of the
+advice lists or the asymptotic error estimates.
 
 \paragraph{One challenge.}
 The toy sampler assigns 1,024 grid points to 27 intervals and checks
@@ -3427,9 +4669,11 @@ mixtures through eight calls, one-bit header laws through $Q=3$,
 and signed Pauli frame statistics through three qubits. A complex
 Choi example and one- and two-block Gram calculations test the
 marginal argument. A separate two-dimensional example requires
-the overlap term in \eqref{eq:decode}. The signed examples test
-the intermediate mass and deficit relations. Their final inequalities
-have slack and do not establish the dimension dependence. The last
+the overlap term in \eqref{eq:decode}. The 35 signed examples test
+the intermediate mass and deficit relations and compute the overlap
+of the positive marginals directly. For these examples the program
+checks the left side of \eqref{eq:scoregap} against the tighter bound $Bu$.
+It does not establish the dimension dependence. The last
 group checks parameter arithmetic, storage bounds and seed differences.
 The basic Gaussian sampler and full Clifford sampling and coupling
 are outside the program's scope.
@@ -3438,18 +4682,26 @@ The proofs of the operator inequalities in arbitrary dimension, the
 reductions, the quantifiers over strategies and the asymptotic bounds
 are analytic. The computational guarantees assume decisional LWE.
 
+\begin{samepage}
 \section*{Author contributions and use of AI}
-Qian Peng and Peiwei Wu conceived the research program, shaped the theoretical framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+
+\end{samepage}
 
 \begin{thebibliography}{AKLLZ22}
 \small\raggedright
-\setlength{\itemsep}{4pt plus 1pt minus 1pt}
+\setlength{\itemsep}{2pt plus .5pt minus .5pt}
 
 \bibitem[A26]{ananth}
 Prabhanjan Ananth.
 Non-local search-to-decision reduction over $\F$, and more.
 \arx{2608.19091v2}, 2026.
 \epr{2026/1740}.
+
+\bibitem[AB23]{ab}
+Prabhanjan Ananth and Amit Behera.
+A modular approach to unclonable cryptography.
+\arx{2311.11890v3}, 2023.
 
 \bibitem[AK21]{ak}
 Prabhanjan Ananth and Fatih Kaleoglu.
@@ -3485,6 +4737,11 @@ Archishna Bhattacharyya, Anne Broadbent and Eric Culf.
 Unconditional uncloneable encryption of arbitrary messages.
 \arx{2607.28561v2}, 2026.
 
+\bibitem[Bot25]{botthesis}
+Pierre Botteron.
+Nonlocal games through communication complexity and quantum cryptography.
+PhD thesis, \arx{2510.09457v1}, 2025.
+
 \bibitem[Bot26]{bot}
 Pierre Botteron.
 The anticommuting candidate for unclonable encryption is insecure.
@@ -3495,11 +4752,16 @@ Pierre Botteron, S\'ebastien Designolle and Omar Fawzi.
 Pauli encodings \& unclonable encryption.
 \arx{2607.28602v2}, 2026.
 
+\bibitem[BHMT00]{bhmt}
+Gilles Brassard, Peter H{\o}yer, Michele Mosca and Alain Tapp.
+Quantum amplitude amplification and estimation.
+\arx{quant-ph/0005055}, 2000.
+
 \bibitem[BCR25]{bcr}
 Anne Broadbent, Eric Culf and Denis Rochette.
 Optimal untelegraphable encryption and implications for uncloneable
 encryption. \emph{IACR Communications in Cryptology}
-\textbf{3}(2), 2026. \doi{10.62056/akgy4fbmo}. \arx{2510.00903v1}.
+\textbf{3}(2), 2026. \doi{10.62056/akgy4fbmo}. Preprint, \arx{2510.00903v1}, 2025.
 
 \bibitem[BL20]{bl}
 Anne Broadbent and S\'ebastien Lord.
@@ -3535,6 +4797,16 @@ non-interactive public-key encryption}.
 In \emph{Theory of Cryptography (TCC)}, pp.~150--168, 2005.
 \epr{2004/317}.
 
+\bibitem[CKNY24]{ckny}
+Jeffrey Champion, Fuyuki Kitagawa, Ryo Nishimaki and Takashi Yamakawa.
+Untelegraphable encryption and its applications.
+\arx{2410.24189v2}, 2024.
+
+\bibitem[CHV23]{chv}
+C\'eline Chevalier, Paul Hermouet and Quoc-Huy Vu.
+Towards unclonable cryptography in the plain model.
+\arx{2311.16663v4}, 2023.
+
 \bibitem[CLX26]{clx}
 Andrea Coladangelo, Qipeng Liu and Ziyi Xie.
 Unclonable encryption from BB84 states: a simultaneous Goldreich--Levin
@@ -3545,6 +4817,11 @@ Ivan Damg{\aa}rd, Serge Fehr, Louis Salvail and Christian Schaffner.
 \href{https://doi.org/10.1137/060651343}{Cryptography in the
 bounded quantum-storage model}. \emph{SIAM Journal on Computing}
 \textbf{37}(6), pp.~1865--1890, 2008. \arx{quant-ph/0508222v2}.
+
+\bibitem[GGM86]{ggm}
+Oded Goldreich, Shafi Goldwasser and Silvio Micali.
+\href{https://doi.org/10.1145/6490.6503}{How to construct random functions}.
+\emph{Journal of the ACM} \textbf{33}(4), pp.~792--807, 1986.
 
 \bibitem[GL89]{gl}
 Oded Goldreich and Leonid A. Levin.
@@ -3642,7 +4919,7 @@ oracle proofs from complexity theoretic proofs: the non-committing
 encryption case}. In \emph{Advances in Cryptology---CRYPTO},
 LNCS \textbf{2442}, pp.~111--126, 2002.
 
-\bibitem[PW26]{pw}
+\bibitem[PeWu26]{realsigns}
 Qian Peng and Peiwei Wu.
 Linear-key unclonable encryption in the commuting-operator model.
 Zenodo, 2026. \doi{10.5281/zenodo.25827141}.
@@ -3657,6 +4934,12 @@ Oded Regev.
 \href{https://doi.org/10.1145/1568318.1568324}{On lattices, learning
 with errors, random linear codes, and cryptography}.
 \emph{Journal of the ACM} \textbf{56}(6), pp.~1--40, 2009.
+
+\bibitem[Yao86]{yao}
+Andrew Chi-Chih Yao.
+\href{https://doi.org/10.1109/SFCS.1986.25}{How to generate and exchange secrets}.
+In \emph{27th Annual Symposium on Foundations of Computer Science (FOCS)},
+pp.~162--167, 1986.
 
 \end{thebibliography}
 \end{document}
