@@ -49,40 +49,24 @@
 \newcommand{\epr}[1]{\href{https://eprint.iacr.org/#1}{IACR ePrint #1}}
 \newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
 \newcommand{\secnum}[1]{Section~\ref{#1}}
-\def\longpaperdate#1-#2-#3\relax{#3 \ifcase#2\or January\or February\or March%
-  \or April\or May\or June\or July\or August\or September\or October%
-  \or November\or December\fi\space #1}
 
 \title{Public-Key Unclonable Encryption from Plain LWE\\
 for Unbounded Polynomial Batches}
-\author{Qian Peng\thanks{Corresponding author. Email: \href{mailto:qianpeng@student.unimelb.edu.au}{\texttt{qianpeng@student.unimelb.edu.au}}}\and Peiwei Wu}
-\date{\longpaperdate 2026-12-31\relax}
+\author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.} \and Peiwei Wu}
+\date{December 31, 2026}
 
 \begin{document}
 \maketitle
 \begin{abstract}
-A sender encrypts a message independently $q$ times under one classical
-public key. Can $q+1$ separated receivers all recover the message once
-they learn the original secret key? Assuming decisional matrix learning
-with errors is hard for uniform quantum polynomial-time algorithms, we
-construct a stateless scheme for which their joint success on a uniform
-$m$-bit message is at
-most $\mathbb E[2^{-m}]$ plus a negligible term. The same scheme bounds
-unanimous identification of a common bit selecting among $q$ chosen
-message pairs by $1/2$ plus a negligible term. One setup serves every
-polynomial batch size. Each ciphertext costs
-$2(m-\min(m,\lambda))+H(\lambda)$ bits and qubits with polynomial
-$H$ independent of the batch bound.
+\begin{abstract}
+We construct a stateless public-key unclonable encryption scheme in the plain model that supports every polynomial batch size with one classical key pair. We assume that decisional matrix learning with errors is hard for uniform quantum polynomial-time algorithms.
 
-A normalized walk converts prediction over a large alphabet into local
-tests. An initial count comparison isolates the only test whose mean
-requires a computational argument. Correctness rules out security for
-unrestricted commuting-operator strategies. Under classical-advice
-hardness we prove security at three restricted interfaces without a
-Connes embedding assumption. Separate constructions give $O(n\log n)$
-qubits for one challenge at LWE dimension $n$, and rate one for bounded
-batches with a storage limit at one receiver. We also identify a class
-of comparison reductions with sharp limiting rate $1/2$.
+A sender encrypts one uniform $m$-bit message independently $q$ times under the same key. The $q+1$ receivers separate before learning the original secret key. Under any uniform quantum polynomial-time strategy their probability of unanimous recovery is at most $\mathbb{E}[2^{-m}]$ plus a negligible term. For $q$ chosen pairs of equal-length messages, unanimous identification of the common fair bit selecting the messages has probability at most $1/2$ plus a negligible term. Each ciphertext costs $2(m-\min(m,\lambda))+H(\lambda)$ bits and qubits, with $H$ polynomial in the security parameter alone.
+
+A normalized walk reduces prediction over a large alphabet to local tests. An initial count comparison isolates the only test whose mean requires a computational argument. Correctness precludes security against unrestricted commuting-operator strategies. Under classical-advice hardness we prove security at three restricted interfaces without assuming Connes embedding.
+
+Separate constructions use $O(n\log n)$ qubits for one challenge at LWE dimension $n$ and achieve rate one for bounded batches with a storage limit at one receiver. We identify a class of comparison reductions with sharp limiting rate $1/2$.
+\end{abstract}
 \end{abstract}
 
 \section{Introduction}\label{part:intro}
