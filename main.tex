@@ -4665,9 +4665,15 @@ The proofs of the operator inequalities in arbitrary dimension, the
 reductions, the quantifiers over strategies and the asymptotic bounds
 are analytic. The computational guarantees assume decisional LWE.
 
+\section*{Formalization}
+Selected algebraic, combinatorial, and reduction components of this paper are formalized in Lean~4.35.0 with Mathlib (commit \texttt{56a00585}) under the namespace \texttt{Batch} in the companion Lean~4 archive (153 modules, 1,217 named declarations---726 theorems, 61 abbreviations, 382 definitions, 4 inductives, and 44 structures---and 59,365 checked declarations). The archive gives complete proofs of 8 of the 25 numbered results (Propositions~2, 4, and~6; Lemmas~5, 6, 8, and~9; and Theorem~8), 5 model-internal estimates (Proposition~1; Lemmas~1, 2, and~3; and Theorem~9), 1 conditional reduction (Lemma~7 under an explicit \texttt{DecisionLWE.close} hypothesis), and 10 partial lemma suites. Theorem~4 and the main security construction and reduction (Theorem~1), together with the remaining asymptotic and computational results, remain outside the Lean formalization. Line indices inside the archive target release \texttt{v1.1.0} (\texttt{6ef8ceb}), whose mathematical statements are unchanged in \texttt{v1.1.1} and \texttt{v1.1.2}. To verify the companion archive offline in a clean subdirectory, run:
+\begin{quote}\footnotesize\ttfamily\raggedright
+mkdir -p lean4 \&\& tar -xzf plain-\allowbreak lwe-\allowbreak unbounded-\allowbreak multi-\allowbreak challenge-\allowbreak public-\allowbreak key-\allowbreak unclonable-\allowbreak encryption-\allowbreak lean4-\allowbreak v111.tar.gz -C lean4 \&\& (cd lean4 \&\& shasum -a 256 -c SHA256SUMS \&\& python3 -W error -IB audit.py evidence \&\& python3 -W error -IBO audit.py evidence)
+\end{quote}
+
 \begin{samepage}
 \section*{Author contributions and use of AI}
-Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
 
 \end{samepage}
 

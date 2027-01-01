@@ -2,7 +2,7 @@
 
 [Qian Peng](https://orcid.org/0009-0009-2486-2485) and [Peiwei Wu](https://orcid.org/0009-0008-3096-1669) · Correspondence to [Qian Peng](mailto:qianpeng@student.unimelb.edu.au)
 
-**v1.1.0** · First released 2026-12-31 · [Zenodo concept](https://doi.org/10.5281/zenodo.25834733) · [Original v1.0.0 deposit](https://doi.org/10.5281/zenodo.25834734)
+**v1.1.2** · First released 2026-12-31 · [Zenodo concept](https://doi.org/10.5281/zenodo.25834733) · [Original v1.0.0 deposit](https://doi.org/10.5281/zenodo.25834734)
 
 [Paper](main.pdf) · [LaTeX source](main.tex) · [Verification program](verify.py) · [Citation](CITATION.cff) · [Deposit metadata](.zenodo.json) · [Checksums](SHA256SUMS.txt)
 
@@ -44,6 +44,17 @@ Section 11 keeps the splitter efficient and permits a final device without any C
 | Theorem 10 | For $q\le Q$ with a polynomial bound $Q$ fixed at setup, rate-one chosen-pair security holds if one efficiently identifiable receiver has at most $n-\kappa-2\lambda$ qubits at the split on every branch for every input. Here $n$ is transmitted qubits and $\kappa$ is seed length. | 19 |
 
 The comparison bounds concern specific reductions with short releases. The one-call theorem requires a polynomial score budget, a transfer threshold and five probe bounds. The fresh-call theorem requires subquadratic transfer and uniform substitution bounds. The general computational rate above one half for chosen pairs without a storage bound remains open here.
+
+
+## Lean 4 formalization archive
+
+The companion archive `plain-lwe-unbounded-multi-challenge-public-key-unclonable-encryption-lean4-v111.tar.gz` (SHA-256 `98a0c2ffd0270fc0cbf1fdef64e4d0e6a2e887e7222881ae91f1167e0edddca9`) contains 153 Lean 4.35.0 modules (Mathlib `56a00585`, namespace `Batch`, 1,217 named declarations and 59,365 checked declarations). It proves 8 of the 25 numbered results (Propositions 2, 4, 6; Lemmas 5, 6, 8, 9; Theorem 8), 5 model-internal estimates (Proposition 1; Lemmas 1, 2, 3; Theorem 9), 1 conditional reduction (Lemma 7 under `DecisionLWE.close`), and 10 partial lemma suites; Theorem 4 and the main security construction and reduction (Theorem 1) remain outside the Lean formalization. Its line indices target `v1.1.0` (`6ef8ceb`), whose mathematical statements are unchanged in `v1.1.1` and `v1.1.2`.
+
+Extract into a separate subdirectory so the Lean manifest does not overwrite the manuscript files:
+
+~~~sh
+mkdir -p lean4 && tar -xzf plain-lwe-unbounded-multi-challenge-public-key-unclonable-encryption-lean4-v111.tar.gz -C lean4 && (cd lean4 && shasum -a 256 -c SHA256SUMS && python3 -W error -IB audit.py evidence && python3 -W error -IBO audit.py evidence)
+~~~
 
 ## Offline verification
 
