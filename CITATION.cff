@@ -1,33 +1,30 @@
 cff-version: "1.2.0"
-message: "Please cite the accompanying preprint when using this work or its verification code."
+message: "Please cite this preprint and its companion verifier by version. The DOI identifies the concept across releases."
 type: software
 title: "Public-Key Unclonable Encryption from Plain LWE for Unbounded Polynomial Batches"
 authors:
-  - family-names: "Peng"
-    given-names: "Qian"
-    email: "qianpeng@student.unimelb.edu.au"
+  - family-names: Peng
+    given-names: Qian
+    email: qianpeng@student.unimelb.edu.au
     orcid: "https://orcid.org/0009-0009-2486-2485"
-  - family-names: "Wu"
-    given-names: "Peiwei"
+  - family-names: Wu
+    given-names: Peiwei
     orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "1.1.2"
+version: "1.2.0"
 date-released: "2026-12-31"
-doi: "10.5281/zenodo.25834733"
-license: CC-BY-4.0
-repository-code: "https://github.com/zxcipo753/plain-lwe-unbounded-multi-challenge-public-key-unclonable-encryption"
-preferred-citation:
-  type: unpublished
-  title: "Public-Key Unclonable Encryption from Plain LWE for Unbounded Polynomial Batches"
-  authors:
-    - family-names: "Peng"
-      given-names: "Qian"
-      email: "qianpeng@student.unimelb.edu.au"
-      orcid: "https://orcid.org/0009-0009-2486-2485"
-    - family-names: "Wu"
-      given-names: "Peiwei"
-      orcid: "https://orcid.org/0009-0008-3096-1669"
-  version: "1.1.2"
-  date-released: "2026-12-31"
-  year: 2026
-  doi: "10.5281/zenodo.25834733"
-  url: "https://github.com/zxcipo753/plain-lwe-unbounded-multi-challenge-public-key-unclonable-encryption"
+license: MIT
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25834733"
+    description: "Zenodo concept DOI for all versions"
+url: "https://doi.org/10.5281/zenodo.25834733"
+abstract: >-
+  A plain-LWE construction for one common decision across fresh public-key
+  encryptions with adaptive coherent decryption, together with finite
+  arithmetic checks. The January 1, 2027 revision proves a matching
+  long-message bound for the two-slot payload format.
+keywords:
+  - unclonable encryption
+  - learning with errors
+  - chosen-ciphertext security
+  - quantum cryptography

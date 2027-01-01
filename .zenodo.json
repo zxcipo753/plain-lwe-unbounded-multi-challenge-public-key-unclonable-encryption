@@ -1,5 +1,10 @@
 {
   "title": "Public-Key Unclonable Encryption from Plain LWE for Unbounded Polynomial Batches",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-31",
+  "version": "1.2.0",
+  "description": "First released on 2026-12-31 (v1.0.0 DOI: 10.5281/zenodo.25834734). This v1.2.0 update (January 1, 2027) extends the stateless plain-LWE public-key unclonable encryption construction for unbounded polynomial challenge batches to adaptive coherent chosen-ciphertext (IND-CCA2) security, where the coherent decryption oracle excludes only the transmitted ray at each delivered classical string, and proves a matching limiting rate of 1/2 for two simultaneous classical openings with short handles. Accompanied by a standalone Python verifier (verify.py) running 14 finite arithmetic and operator suites.",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -10,38 +15,20 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "version": "1.1.2",
-  "publication_date": "2026-12-31",
-  "upload_type": "publication",
-  "publication_type": "preprint",
+  "contributors": [
+    {
+      "name": "Peng, Qian",
+      "type": "ContactPerson",
+      "orcid": "0009-0009-2486-2485"
+    }
+  ],
   "access_right": "open",
   "license": "cc-by-4.0",
-  "description": "First released on 2026-12-31 (v1 DOI: 10.5281/zenodo.25834734); We construct a stateless public-key unclonable encryption scheme in the plain model that supports every polynomial batch size with one classical key pair. We assume that decisional matrix learning with errors is hard for uniform quantum polynomial-time algorithms. A sender encrypts one uniform $m$-bit message independently $q$ times under the same key. The $q+1$ receivers separate before learning the original secret key. Under any uniform quantum polynomial-time strategy their probability of unanimous recovery is at most $\\mathbb{E}[2^{-m}]$ plus a negligible term. For $q$ chosen pairs of equal-length messages, unanimous identification of the common fair bit selecting the messages has probability at most $1/2$ plus a negligible term. Each ciphertext costs $2(m-\\min(m,\\lambda))+H(\\lambda)$ bits and qubits, with $H$ polynomial in the security parameter alone. A normalized walk reduces prediction over a large alphabet to local tests. An initial count comparison isolates the only test whose mean requires a computational argument. Correctness precludes security against unrestricted commuting-operator strategies. Under classical-advice hardness we prove security at three restricted interfaces without assuming Connes embedding. Separate constructions use $O(n\\log n)$ qubits for one challenge at LWE dimension $n$ and achieve rate one for bounded batches with a storage limit at one receiver. We identify a class of comparison reductions with sharp limiting rate $1/2$. A companion Lean 4 archive formalizes selected algebraic, combinatorial, and reduction components (8 complete numbered results, 5 model-internal estimates, 1 conditional reduction, and 10 partial lemma suites), while Theorem 4 and the main security reduction remain outside the formalization.",
   "keywords": [
     "unclonable encryption",
-    "public-key encryption",
     "learning with errors",
+    "chosen-ciphertext security",
     "quantum cryptography",
-    "comparison reductions",
-    "bounded quantum storage",
-    "common recovery",
-    "commuting-operator correlations"
-  ],
-  "related_identifiers": [
-    {
-      "identifier": "10.5281/zenodo.25834733",
-      "relation": "isVersionOf",
-      "scheme": "doi"
-    },
-    {
-      "identifier": "10.5281/zenodo.25852437",
-      "relation": "isNewVersionOf",
-      "scheme": "doi"
-    },
-    {
-      "identifier": "https://github.com/zxcipo753/plain-lwe-unbounded-multi-challenge-public-key-unclonable-encryption",
-      "relation": "isSupplementedBy",
-      "scheme": "url"
-    }
+    "post-quantum cryptography"
   ]
 }
